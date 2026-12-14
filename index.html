@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script defer src="game.js?v=2"></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script defer src="course.js?v=3"></script>
+  <script defer src="game.js?v=3"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -18,7 +19,7 @@
   <symbol id="heart" viewBox="0 0 36 34"><path fill="currentColor" stroke="#9c392e" stroke-width="2.4" d="M18 31C16 31 2 21 2 12C2 1 14 0 18 8C22 0 34 1 34 12C34 21 20 31 18 31Z"/><path d="M7 12Q7 9 10 8" class="line" style="stroke:#fff4db"/></symbol>
 </svg>
 <main id="app" data-mode="home">
-  <canvas id="park" aria-label="Дорожка в парке. Прыгай через лужи и собирай косточки."></canvas>
+  <canvas id="park" aria-label="Дорожка в парке. Перепрыгивай лужи и барьеры. Под пчёлами беги по земле."></canvas>
   <header>
     <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg" alt="">Рекорды <b id="record">0 м</b></button>
     <div id="stats" hidden>
@@ -34,6 +35,11 @@
       <button id="stop" class="round" aria-label="Пауза" hidden><svg><use href="#pause"/></svg></button>
     </div>
   </header>
+  <div id="race" hidden>
+    <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="2500" aria-valuenow="0"><div id="progress"></div></div>
+    <img src="assets/flag.svg" alt="">2 500 м
+  </div>
+  <div id="reward" hidden></div>
   <div id="home">
     <h1><img src="assets/league.webp" alt="Хвостатая лига"></h1>
     <div id="roster" role="group" aria-label="Выбери собаку">
@@ -48,12 +54,14 @@
       <button class="round" id="close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
       <h2 id="heading"></h2>
       <div id="how">
-        <p>Собака бежит сама. Нажми на экран или пробел, чтобы прыгнуть.</p>
-        <p><img src="assets/puddle.svg" alt="">Перепрыгивай лужи, чтобы не потерять сердечко.</p>
-        <p><img src="assets/treat.svg" alt="">Собери 15 косточек, чтобы вернуть одно сердечко.</p>
+        <p>Цель — пробежать 2 500 м. Касание экрана или пробел — прыжок.</p>
+        <p><img src="assets/puddle.svg" alt="">Лужи и барьеры перепрыгивай. Две лужи подряд — одним прыжком.</p>
+        <p><img src="assets/bee.svg" alt="">Под пчелой беги по земле. Косточки покажут путь.</p>
+        <p><img src="assets/treat.svg" alt="">После ошибки собери 30 косточек и верни сердечко. Бонус действует один раз.</p>
       </div>
       <div id="result">
         <div id="distance"></div>
+        <p id="recap" hidden></p>
         <div class="outcome"><img src="assets/treat.svg" alt="Косточки"><span id="total"></span><img src="assets/cup.svg" alt="Рекорд"><span id="high"></span></div>
       </div>
       <button class="chip" id="openBoard" hidden><img src="assets/cup.svg" alt="">Таблица рекордов</button>

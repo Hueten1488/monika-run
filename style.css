@@ -154,3 +154,36 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
   #roster .dog{font-size:12px;padding:.2em .45em}
   #roster .portrait{display:none}
 }
+
+/* Course progress and the single recovery bonus */
+#race,#reward{
+  position:absolute;display:flex;align-items:center;gap:.32em;pointer-events:none;
+  font-size:clamp(14px,2.1vmin,22px);text-shadow:0 1px 2px #fff,0 0 5px #fff;
+}
+#race{
+  top:calc(max(env(safe-area-inset-top),var(--gap)) + var(--unit) + .82em);
+  left:max(env(safe-area-inset-left),var(--gap));width:min(490px,calc(100% - var(--gap)*2));
+  white-space:nowrap;
+}
+#race img{width:1.55em}
+#track{height:.8em;border:2px solid var(--ink);border-radius:1em;background:#fff3d4;box-shadow:0 1px 2px #813f2e66;flex:1}
+#progress{border-radius:inherit;height:100%;background:linear-gradient(#ff89a1,#f12a55);width:0}
+#reward{
+  right:max(env(safe-area-inset-right),var(--gap));top:calc(max(env(safe-area-inset-top),var(--gap)) + var(--unit) + .82em);
+  color:#80283b;background:#fffcdfeb;padding:.23em .68em;border-radius:1em
+}
+#message{top:22%;max-width:96vw;white-space:normal;text-align:center;width:max-content}
+#recap{font-size:.92em;margin:.4em auto;color:#90522b}
+#how img[src*="bee"]{height:2.4em}
+@media (max-width:680px){
+  #race{width:calc(100% - max(env(safe-area-inset-left),var(--gap)) - max(env(safe-area-inset-right),var(--gap)) - 103px)}
+  #reward{font-size:13px}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #message{top:27%;font-size:14px;padding:.3em .85em .38em}
+  #race{width:45%}
+  #how p{margin:.32em auto}
+  #how img{max-height:2em}
+  #shade section{padding-block:.75em}
+  #openBoard{margin:.5em auto 0}
+}
