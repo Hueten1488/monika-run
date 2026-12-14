@@ -131,9 +131,7 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 #standings small{display:block;color:#9b5626;font-size:.81em}
 #standings strong{white-space:nowrap;color:#c23d31}
 #feedback{font-size:.95em;line-height:1.35;margin:.7em auto}
-#submitBest{border-top:2px dashed #e2bc82;padding:.8em .4em .25em}
 #nickname{display:block;width:100%;padding:.55em .75em;font:inherit;color:var(--ink);border:2px solid #b67a46;background:#fffcf4;border-radius:.8em;user-select:text;-webkit-user-select:text;margin:.45em auto;touch-action:manipulation}
-#publishScore{font-size:1.17em;min-width:80%;margin:.9em auto .6em}
 .boardTools{display:flex;justify-content:space-evenly}
 .boardTools .link{margin:0;padding:.6em .3em;font-size:.91em;min-height:42px}
 #board a{color:#943727}
@@ -186,4 +184,61 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
   #how img{max-height:2em}
   #shade section{padding-block:.75em}
   #openBoard{margin:.5em auto 0}
+}
+
+/* Sign-in and personal scores */
+#profile{pointer-events:auto;font-size:calc(var(--unit)*.36);max-width:22vw}
+#profile svg{color:#d82e54;flex:none}
+#who{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.signing header{justify-content:flex-end}
+#login{
+  pointer-events:auto;position:absolute;left:50%;top:61%;translate:-50% -50%;
+  font-size:clamp(16px,2.1vmin,22px);width:min(39vw,460px);
+  border:var(--line) solid var(--ink);border-radius:1.55em;
+  background:linear-gradient(#fffef2,#fff1ce);
+  box-shadow:inset 0 -.22em #f7c788,0 .13em var(--ink),0 .38em .6em #73381147;
+  padding:1.2em;line-height:1.25;max-height:74%;overflow-y:auto;touch-action:pan-y;
+}
+#login label{font-size:1.65em;display:block;margin-bottom:.5em}
+.credentials{display:flex;align-items:center;gap:.65em}
+#nickname{flex:1;min-width:0;margin:0;height:2.72em}
+#enter{font-size:1.16em;padding:.35em .93em .45em}
+#loginNote,#loginError,#sync{font-size:.89em;margin:1em 0 .1em;color:#80441e}
+#loginError{color:#ba173b}
+#cancelLogin{margin:.5em auto 0;padding:.1em .3em}
+#sync{margin:.55em 0}
+#standings .points{text-align:right}
+#standings .bones{display:flex;align-items:center;justify-content:flex-end;gap:.27em;color:#703015;font-size:.95em}
+.bones img{width:1.38em;transform:rotate(-25deg)}
+#board #rule{font-size:.86em;line-height:1.25}
+@media(min-aspect-ratio:11/10) and (max-aspect-ratio:2/1){
+  #best span{display:none}
+  #best b{border:none;margin:0;padding:0}
+}
+@media(max-aspect-ratio:118/100){
+  .signing h1{width:min(84vw,51vh);top:max(10%,calc(max(env(safe-area-inset-top),var(--gap)) + var(--unit) + 6px))}
+  #login{width:min(92vw,440px);top:76%;padding:.9em 1em;max-height:45%}
+  #login label{font-size:1.42em}
+}
+@media(max-width:680px){
+  #profile{max-width:calc(100vw - 228px);font-size:14px}
+  #best span{display:none}
+  #best b{border:none;padding:0;margin:0}
+}
+@media(max-height:650px){
+  #login{padding:.75em .86em}
+  #login label{font-size:1.24em;margin-bottom:.35em}
+  #loginNote,#loginError{font-size:13px;margin-top:.7em}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .signing h1{width:58vh;top:3%}
+  #login{width:min(54vw,395px);top:61%;font-size:15px;max-height:70%}
+  #nickname{height:2.3em;font-size:16px}
+  #enter{font-size:16px}
+  #profile{max-width:22vw}
+  #best b{display:none}
+  #shade{padding:10px}
+  #app[data-mode=end] section{padding-block:.5em}
+  #app[data-mode=end] #back{margin-top:0}
+  #sync{margin:.25em 0}
 }

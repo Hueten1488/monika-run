@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg">
-  <link rel="stylesheet" href="style.css?v=3">
-  <script defer src="course.js?v=3"></script>
-  <script defer src="game.js?v=3"></script>
+  <link rel="stylesheet" href="style.css?v=4">
+  <script defer src="course.js?v=4"></script>
+  <script defer src="game.js?v=4"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -21,7 +21,11 @@
 <main id="app" data-mode="home">
   <canvas id="park" aria-label="Дорожка в парке. Перепрыгивай лужи и барьеры. Под пчёлами беги по земле."></canvas>
   <header>
-    <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg" alt="">Рекорды <b id="record">0 м</b></button>
+    <button id="profile" class="chip" aria-label="Сменить игрока" hidden>
+      <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="5"/><path d="M2 21c0-11 20-11 20 0Z"/></svg>
+      <span id="who"></span>
+    </button>
+
     <div id="stats" hidden>
       <div id="lives" class="chip" role="img" aria-label="3 сердечка">
         <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
@@ -30,6 +34,7 @@
       <div id="meters" class="chip">0 м</div>
     </div>
     <div class="tools">
+      <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg" alt=""><span>Рекорды</span><b id="record" hidden>0 м</b></button>
       <button id="sound" class="round" aria-label="Выключить звук"><svg><use href="#volume"/></svg></button>
       <button id="help" class="round" aria-label="Как играть">?</button>
       <button id="stop" class="round" aria-label="Пауза" hidden><svg><use href="#pause"/></svg></button>
@@ -42,11 +47,21 @@
   <div id="reward" hidden></div>
   <div id="home">
     <h1><img src="assets/league.webp" alt="Хвостатая лига"></h1>
-    <div id="roster" role="group" aria-label="Выбери собаку">
+    <form id="login" autocomplete="off">
+      <label for="nickname">Вход в лигу</label>
+      <div class="credentials">
+        <input id="nickname" placeholder="Твой ник" aria-label="Твой ник" aria-describedby="loginNote loginError" enterkeyhint="go" autocapitalize="off" autocomplete="off" maxlength="16" spellcheck="false" required>
+        <button class="action" id="enter">Войти</button>
+      </div>
+      <p id="loginNote">Ник привязан к браузеру. Каждый новый рекорд автоматически появится в общей таблице под твоим ником.</p>
+      <p id="loginError" role="status" hidden></p>
+      <button type="button" class="link" id="cancelLogin" hidden>Отмена</button>
+    </form>
+    <div id="roster" hidden role="group" aria-label="Выбери собаку">
       <button class="chip dog" data-dog="monika" aria-pressed="true"><span class="portrait monika"></span>Моника</button>
       <button class="chip dog" data-dog="olympus" aria-pressed="false"><span class="portrait olympus"></span>Олимпус</button>
     </div>
-    <button class="action" id="start" disabled><svg><use href="#play"/></svg>Играть</button>
+    <button class="action" id="start" hidden disabled><svg><use href="#play"/></svg>Играть</button>
   </div>
   <div id="message" role="status" hidden></div>
   <div id="shade" hidden>
@@ -64,6 +79,7 @@
         <p id="recap" hidden></p>
         <div class="outcome"><img src="assets/treat.svg" alt="Косточки"><span id="total"></span><img src="assets/cup.svg" alt="Рекорд"><span id="high"></span></div>
       </div>
+      <p id="sync" role="status" hidden></p>
       <button class="chip" id="openBoard" hidden><img src="assets/cup.svg" alt="">Таблица рекордов</button>
       <button class="action" id="go"></button>
       <button class="link" id="back">В меню</button>
@@ -73,15 +89,10 @@
     <section>
       <button class="round" id="boardClose" aria-label="Закрыть рекорды"><svg><use href="#cross"/></svg></button>
       <h2 id="boardTitle"><img src="assets/cup.svg" alt="">Рекорды</h2>
+      <p class="caption" id="rule">На финише побеждает тот, кто собрал больше косточек. До финиша важна дистанция.</p>
       <p class="caption" id="localBest"></p>
       <ol id="standings" aria-label="Общий зачёт"></ol>
       <p id="feedback" role="status" aria-live="polite"></p>
-      <form id="submitBest" hidden>
-        <label for="nickname" id="nickLabel">Ник для таблицы</label>
-        <input id="nickname" placeholder="Твой ник" autocomplete="off" maxlength="16" required>
-        <p class="caption">Ник, собаку и дистанцию увидят все игроки.</p>
-        <button class="action" id="publishScore">Опубликовать</button>
-      </form>
       <div class="boardTools">
         <button class="link" id="refreshScores">Обновить</button>
         <button class="link" id="unlist" hidden>Убрать мой счёт</button>

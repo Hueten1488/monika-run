@@ -12,14 +12,16 @@ const fullLife = 3;
 let width, height, road, size, playerX, jumpHeight, stride;
 let mode = 'home', animationTime = 0, lastTime = 0;
 let run, particles = [], audio, muted = read('mute') === 1;
-let record = read('best');
+let player=null, record=0, bestTreats=null;
+let signingIn=false;
+const onlineGame=location.origin==='https://hueten1488.github.io';
 let ready = false;
 const dogs = {monika:'Моника',olympus:'Олимпус'};
 function pref(key) {
   try {return localStorage.getItem('monika.'+key)} catch {return null}
 }
 function dogPref(key){return pref(key)==='olympus'?'olympus':'monika'}
-let dog=dogPref('dog'), bestDog=dogPref('bestDog');
+let dog=dogPref('dog'), bestDog=dog;
 function chooseDog(id){
   dog=id;
   for (const btn of document.querySelectorAll('.dog')) btn.setAttribute('aria-pressed',String(btn.dataset.dog===dog));
@@ -88,7 +90,10 @@ function setMode(next) {
   $('stop').hidden = next !== 'run';
   $('help').hidden = !home;
   $('openBoard').hidden = next !== 'end';
-  $('record').textContent = record + ' м';
+  $('sync').hidden=true;
+  $('profile').hidden=!home || !player || signingIn;
+  $('record').hidden=!player || signingIn;
+  $('record').textContent=record+' м';
   $('shade').hidden = !dialog;
   $('home').inert = document.querySelector('header').inert = dialog;
   $('message').hidden = next !== 'run' || run.hint <= 0;
@@ -98,14 +103,14 @@ function setMode(next) {
     $('back').hidden = next === 'help';
     $('heading').textContent = next === 'help' ? 'Как играть' :
       next === 'pause' ? 'Пауза' : run.finished ? 'Финиш!' : run.newBest ? 'Новый рекорд!' : 'Забег окончен';
-    $('go').textContent = next === 'help' ? 'Играть' : next === 'pause' ? 'Продолжить' : 'Ещё раз';
+    $('go').textContent = next === 'help' ? (!player || signingIn ? 'Понятно' : 'Играть') : next === 'pause' ? 'Продолжить' : 'Ещё раз';
     if (!home) {
       $('distance').textContent = Math.floor(run.meters) + ' м';
       $('recap').hidden=next!=='end';
       $('recap').textContent=run.finished ? (run.hits===0?'Без единой ошибки!':'Дистанция пройдена!') :
         ({bee:'Под пчелой беги без прыжка.',double:'Две лужи — один прыжок.',hurdle:'Пройди над барьером в верхней точке прыжка.',water:'Прыгай в начале дуги из косточек.'})[run.lastHit];
       $('total').textContent = run.treats;
-      $('high').textContent = record + ' м';
+      $('high').textContent=bestTreats==null ? record+' м' : boneCount(bestTreats);
     }
     $('go').focus({preventScroll:true});
   } else document.activeElement?.blur();
@@ -133,11 +138,11 @@ function message(text, duration=1.35) {
   run.hint = duration;
 }
 function start() {
-  if (!ready) return;
+  if (!ready || !player || signingIn) return;
   enableAudio();
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,buffer:0,hurt:0,
-    hint:0,speed:course.pace(0),objects:[],next:2.35,previous:0,step:0,newBest:false,
+    hint:0,speed:course.pace(0),objects:[],track:course.layout(),cursor:0,step:0,newBest:false,
     hits:0,recovery:0,recovered:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
@@ -146,15 +151,17 @@ function start() {
   message(matchMedia('(pointer:coarse)').matches ? 'Коснись экрана для прыжка' : 'Прыжок — пробел или клик',2.45);
 }
 function end() {
-  run.newBest = Math.floor(run.meters) > record;
-  if (run.newBest) {
-    record = Math.floor(run.meters);
-    bestDog=dog;
-    write('bestDog',bestDog);
-    write('best',record);
-  }
+  const meters=Math.floor(run.meters);
+  const treats=run.finished ? run.treats : null;
+  run.newBest=course.better(meters,treats,record,bestTreats);
   if (!run.finished) melody(run.newBest ? [523,659,784,1047] : [494,392,330]);
+  if (run.newBest) {
+    setBest({meters,treats,dog});
+    player.pending=onlineGame;
+    saveProfile(player);
+  }
   setMode('end');
+  if (player.pending) syncBest(player);
 }
 function jump() {
   if (mode !== 'run' || run.life === 0 || run.finished) return;
@@ -175,16 +182,16 @@ function addTreat(x,y) {
   run.objects.push({kind:'treat',x,y});
 }
 function layoutTrack() {
-  while (run.next-run.travel<width/stride+1 && run.next<course.finish-1.6) {
-    const item=course.obstacle(run.next,run.previous);
+  while (run.cursor<run.track.length) {
+    const item=run.track[run.cursor];
+    if(item.x-run.travel>=width/stride+1) break;
+    run.cursor++;
     run.objects.push(item);
     const half=jumpPeriod*course.pace(item.x)/2;
-    for (let i=-2; i<=2; i++) {
-      const t=i*.405;
+    for (let i=0; i<item.count; i++) {
+      const t=1.62*(i/(item.count-1)-.5);
       addTreat(item.x+t*half,item.kind==='bee'?0:1-t*t);
     }
-    run.previous=item.x;
-    run.next=item.next;
   }
 }
 function introduce(item,dx) {
@@ -379,6 +386,25 @@ function treat(x,y,w,phase) {
   star(x+w*.41,y+w*.25,w*(.09-.03*a));
 }
 function title() {
+  if (!player || signingIn) {
+    const compact=width/height<=1.18;
+    const narrow=!compact && height<=520;
+    const w=compact ? Math.min(width*.48,height*.32) : Math.min(width*(narrow ? .22 : .30),height*.48);
+    const x=width*(compact ? .748 : narrow ? .885 : .84);
+    const y=height*(compact ? .459 : .591);
+    const lift=reduceMotion?0:Math.sin(animationTime*2.7)*w*.015;
+    if (!compact) {
+      shadow(width-x,height*.755,w*.88);
+      shadow(x,height*.755,w*.88);
+    }
+    sprite(pictures.monika,width-x,y+lift,w);
+    ctx.save();
+    ctx.translate(x,y-lift);
+    ctx.scale(-1,1);
+    sprite(pictures.olympus,0,0,w);
+    ctx.restore();
+    return;
+  }
   const portrait=width<=height*1.1;
   const unit = Math.min(width*.61,height*(portrait ? .436 : .515));
   const x = width*.5-unit*.33;
@@ -493,6 +519,7 @@ function closeDialog() {
 }
 function proceed() {
   if (mode==='pause') setMode('run');
+  else if (!player || signingIn) closeDialog();
   else start();
 }
 function pause() {
@@ -519,7 +546,8 @@ canvas.onpointerdown=e=>{
   }
 };
 window.addEventListener('keydown',e=>{
-  if ($('board').open) return;
+  if ($('board').open || e.target.tagName==='INPUT') return;
+  if (mode==='home' && (!player || signingIn)) return;
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code==='Escape' || e.code==='KeyP') {
     if (mode==='run') pause();
@@ -553,92 +581,220 @@ Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','
   $('message').hidden=false;
 });
 
-// Shared leaderboard. No upload until the player explicitly submits their best.
+// A nickname is reserved by a random browser key. Only the server sees the key.
 const scoreURL='https://monika-run-scores.velvetycoin3.chatgpt.site/api/scores';
 const board=$('board');
-let myRow=null, pending=false;
-function playerKey(){
-  const key=pref('playerKey');
-  if (key) return key;
-  const bytes=crypto.getRandomValues(new Uint8Array(32));
-  const generated=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
-  write('playerKey',generated);
-  return pref('playerKey');
+let boardRequest=0;
+function boneCount(n) {
+  const word=n%100>=11 && n%100<=14 ? 'косточек' :
+    n%10===1 ? 'косточка' : n%10>=2 && n%10<=4 ? 'косточки' : 'косточек';
+  return n+' '+word;
 }
+function scoreText(score) {
+  return score.meters+' м'+(score.treats==null?'':' · '+boneCount(score.treats));
+}
+function setBest(score) {
+  record=score.meters;
+  bestTreats=score.treats;
+  bestDog=score.dog;
+  player.best={meters:record,treats:bestTreats,dog:bestDog};
+  $('record').textContent=record+' м';
+}
+function saveProfile(p) {
+  write('score.'+p.id,JSON.stringify({best:p.best,pending:p.pending}));
+}
+function getKey(id) {
+  const name='key.'+id;
+  let key=pref(name);
+  if (!key) {
+    const bytes=crypto.getRandomValues(new Uint8Array(32));
+    key=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
+    write(name,key);
+  }
+  if (pref(name)!==key) throw Error('storage');
+  return key;
+}
+async function request(payload) {
+  const stop=new AbortController();
+  const timer=setTimeout(()=>stop.abort(),12000);
+  try {
+    const result=await fetch(scoreURL,{
+      ...(payload?{method:'POST',body:JSON.stringify(payload)}:{}),
+      cache:'no-store',credentials:'omit',signal:stop.signal
+    });
+    if(!result.ok) throw Error(String(result.status));
+    return await result.json();
+  } finally {clearTimeout(timer)}
+}
+function switchProfile(open) {
+  signingIn=open;
+  $('app').classList.toggle('signing',open);
+  $('login').hidden=!open;
+  $('roster').hidden=$('start').hidden=open;
+  $('loginError').hidden=true;
+  $('cancelLogin').hidden=!player;
+  $('nickname').value=player?.nick || pref('lastNick') || '';
+  $('who').textContent=player?.nick || '';
+  setMode('home');
+  if (ready) draw();
+}
+async function restoreOldKey(){
+  // Recognize a nickname already published before the login screen existed.
+  const key=pref('playerKey');
+  if (!onlineGame || !key || pref('migrated')) return;
+  const {rows}=await request({action:'mine',key});
+  const old=rows.find(row=>row.mine);
+  if(old) {
+    write('key.'+old.nick.toLowerCase(),key);
+    if(!pref('lastNick')) write('lastNick',old.nick);
+    if(!$('nickname').value && !player) $('nickname').value=old.nick;
+  }
+  write('migrated',1);
+}
+function loginError(text){
+  $('loginError').textContent=text;
+  $('loginError').hidden=false;
+}
+const oldKey=restoreOldKey().catch(()=>false);
+$('login').onsubmit=async e=>{
+  e.preventDefault();
+  if ($('enter').disabled) return;
+  const nick=$('nickname').value.trim().normalize('NFC');
+  if (!/^[a-zа-яё0-9][a-zа-яё0-9 _-]{0,15}$/i.test(nick)) {
+    loginError('Начни с буквы или цифры. Можно добавить пробел, дефис или подчёркивание.');
+    return;
+  }
+  const id=nick.toLowerCase();
+  $('loginError').hidden=true;
+  $('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=true;
+  $('enter').textContent='Входим…';
+  try {
+    if(await oldKey===false) await restoreOldKey();
+    const key=getKey(id);
+    const remote=onlineGame ? (await request({action:'login',key,nick})).player : null;
+    let local;
+    try{local=JSON.parse(pref('score.'+id))}catch{}
+    const best=local?.best;
+    const pending=!!(onlineGame && local?.pending && best &&
+      course.better(best.meters,best.treats,remote.meters,remote.treats));
+    player={nick:remote?.nick||nick,id,key,pending};
+    setBest((pending || !onlineGame ? best : remote) || {meters:0,treats:null,dog});
+    saveProfile(player);
+    write('lastNick',player.nick);
+    switchProfile(false);
+    if (pending) syncBest(player);
+  } catch(err) {
+    loginError(err.message==='409'?'Ник занят в другом браузере. Выбери другой.':
+      err.message==='storage'?'Разреши сохранение данных в браузере для входа.':'Не удалось войти. Проверь связь и попробуй ещё раз.');
+  } finally {
+    $('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
+    $('enter').textContent='Войти';
+  }
+};
+$('profile').onclick=()=>{switchProfile(true);$('nickname').select()};
+$('cancelLogin').onclick=()=>switchProfile(false);
+if(!onlineGame) $('loginNote').textContent='Локальная игра. Рекорды останутся в этом браузере.';
+switchProfile(true);
+
+function syncStatus(p,text){
+  if(player!==p || mode!=='end') return;
+  $('sync').textContent=text;
+  $('sync').hidden=false;
+}
+function syncBest(p) {
+  if(!onlineGame || !p?.pending) return;
+  if(p.sending) return p.sending;
+  p.sending=(async()=>{
+    syncStatus(p,'Отправляем рекорд…');
+    try {
+      while(p.pending) {
+        const sent=p.best;
+        const data=await request({action:'submit',key:p.key,nick:p.nick,...sent});
+        if(sent!==p.best) continue;
+        if(course.better(sent.meters,sent.treats,data.player.meters,data.player.treats)) throw Error('stale');
+        if(player===p) setBest(data.player);
+        p.pending=false;
+        saveProfile(p);
+        const mine=data.rows.find(r=>r.mine);
+        syncStatus(p,'Рекорд в таблице · место '+mine.place);
+      }
+    } catch {
+      syncStatus(p,'Рекорд на устройстве. Повторим отправку, когда появится связь.');
+    } finally {p.sending=null}
+  })();
+  return p.sending;
+}
+window.addEventListener('online',()=>{if(board.open) scores(); else syncBest(player)});
+
 function entry(tag,cls,value) {
   const el=document.createElement(tag);
   el.className=cls;
   el.textContent=value;
   return el;
 }
-function showScores(rows,action){
+function showScores(rows){
   const list=$('standings');
-  myRow=rows.find(r=>r.mine);
+  const mine=rows.find(r=>r.mine);
   const items=rows.map(r=>{
     const row=entry('li',r.mine?'mine':'','');
     const name=entry('span','name',r.nick);
     name.append(entry('small','',dogs[r.dog]+(r.mine?' · ты':'')));
-    row.append(entry('span','place',r.place),entry('span','portrait '+r.dog,''),name,entry('strong','',r.meters+' м'));
+    const points=entry('strong','points',r.meters+' м');
+    if(r.treats!=null){
+      const bones=entry('span','bones',r.treats);
+      bones.setAttribute('aria-label',boneCount(r.treats));
+      const icon=$('stats').querySelector('img').cloneNode();
+      icon.alt='';
+      bones.prepend(icon);
+      points.append(bones);
+    }
+    row.append(entry('span','place',r.place),entry('span','portrait '+r.dog,''),name,points);
     return row;
   });
   const oldTop=list.scrollTop;
   list.replaceChildren(...items);
-  list.scrollTop=action==='submit'?0:oldTop;
-  if(action==='submit') list.querySelector('.mine')?.scrollIntoView({block:'nearest'});
-  $('feedback').textContent=myRow ? 'Твоё место — '+myRow.place+' · '+myRow.meters+' м' :
-    action==='remove'?'Результат убран. Личный рекорд сохранён.':
-    !record?'Заверши забег, чтобы попасть в таблицу.':
+  list.scrollTop=oldTop;
+  $('feedback').textContent=player?.pending?'Рекорд ждёт отправки. Нажми «Обновить».':
+    mine ? 'Твоё место — '+mine.place+' · '+scoreText(mine):
     !rows.length?'Пока нет результатов. Открой счёт!':'';
-  $('unlist').hidden=!myRow;
-  $('submitBest').hidden=!record || record<40 || (myRow && myRow.meters>=record);
-  $('nickname').disabled=$('nickname').hidden=$('nickLabel').hidden=!!myRow;
-  $('publishScore').textContent=(myRow?'Обновить':'Опубликовать')+' · '+record+' м';
+  $('unlist').hidden=!player;
+  $('unlist').textContent=mine?'Убрать мой счёт':'Освободить ник';
 }
-async function scores(action='mine'){
-  if (pending) return;
-  const key=action==='submit'?playerKey():pref('playerKey');
-  if(action==='submit' && !key){
-    $('feedback').textContent='Разреши сохранение данных в браузере, чтобы записать результат.';
-    return;
-  }
-  const nick=myRow?.nick || $('nickname').value.trim().normalize('NFC');
-  if (action==='submit' && !/^[a-zа-яё0-9][a-zа-яё0-9 _-]{0,15}$/i.test(nick)){
-    $('feedback').textContent='Начни ник с буквы или цифры. Можно добавить пробел, дефис или подчёркивание.';
-    return;
-  }
-  pending=true;
-  const stop=new AbortController();
-  const timer=setTimeout(()=>stop.abort(),12000);
-  const controls=[$('publishScore'),$('refreshScores'),$('unlist')];
-  controls.forEach(button=>button.disabled=true);
-  $('feedback').textContent=action==='mine'?'Загружаем рекорды…':'Сохраняем…';
+async function scores(remove=false){
+  const seq=++boardRequest;
+  const p=player;
+  $('refreshScores').disabled=$('unlist').disabled=true;
+  $('feedback').textContent='Загружаем рекорды…';
   try {
-    const payload={key,action};
-    if(action==='submit') Object.assign(payload,{nick,meters:record,dog:bestDog});
-    const result=await fetch(scoreURL,{
-      ...(key?{method:'POST',body:JSON.stringify(payload)}:{}),
-      cache:'no-store',credentials:'omit',signal:stop.signal
-    });
-    if(result.status===409){
-      $('feedback').textContent='Ник уже занят. Выбери другой.';
+    if(remove) await p.sending;
+    else await syncBest(p);
+    if(seq!==boardRequest) return;
+    const result=await request(p ? {action:remove?'remove':'mine',key:p.key} : null);
+    if(remove && p===player){
+      p.pending=false;
+      saveProfile(p);
+      player=null;
+      record=0;
+      bestTreats=null;
+      switchProfile(true);
+      board.close();
       return;
     }
-    if(!result.ok) throw Error();
-    const data=await result.json();
-    showScores(data.rows,action);
+    if(seq!==boardRequest || player!==p) return;
+    showScores(result.rows);
   }catch{
-    $('feedback').textContent='Нет связи с таблицей. Личный рекорд на месте. Попробуй обновить.';
+    if(seq===boardRequest) $('feedback').textContent='Нет связи с таблицей. Попробуй обновить.';
   }finally{
-    clearTimeout(timer);
-    controls.forEach(button=>button.disabled=false);
-    pending=false;
+    if(seq===boardRequest) $('refreshScores').disabled=$('unlist').disabled=false;
   }
 }
 function openScores(){
-  $('localBest').textContent=record?'Личный рекорд · '+record+' м · '+dogs[bestDog]:'Общий зачёт по дистанции';
+  $('localBest').textContent=record?'Личный рекорд · '+scoreText(player.best)+' · '+dogs[bestDog]:'';
+  $('standings').replaceChildren();
+  $('unlist').hidden=true;
   board.showModal();
   board.scrollTop=0;
-  if(location.origin!=='https://hueten1488.github.io'){
+  if (!onlineGame){
     $('refreshScores').hidden=true;
     const link=entry('a','','Открыть игру с общей таблицей');
     link.href='https://hueten1488.github.io/monika-run/#scores';
@@ -649,9 +805,8 @@ function openScores(){
 }
 $('best').onclick=$('openBoard').onclick=openScores;
 $('refreshScores').onclick=()=>scores();
-$('submitBest').onsubmit=e=>{e.preventDefault();scores('submit')};
 $('unlist').onclick=()=>{
-  if(confirm('Убрать результат из общей таблицы? Личный рекорд останется в этом браузере.')) scores('remove');
+  if(confirm('Освободить ник «'+player.nick+'» и удалить его рекорд? После этого потребуется войти заново.')) scores(true);
 };
 $('boardClose').onclick=()=>board.close();
 board.onclose=()=>document.activeElement?.blur();

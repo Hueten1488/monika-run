@@ -37,10 +37,31 @@ const course = (() => {
       introduction ? 1.64 : .954+.54*(1-level)**2 + (rng()<.34 ? .38 : 0)+rng()*.23;
     return {kind,x,span:span*speed,clearance,next:x+gap*speed,introduction};
   }
+  // Every layout offers the same number of treats, including the three at the start.
+  const totalTreats = 600;
+  function layout(rng=Math.random) {
+    const track=[];
+    let previous=0;
+    for(let x=2.35; x<finish-1.6;) {
+      const item=obstacle(x,previous,rng);
+      track.push(item);
+      previous=x;
+      x=item.next;
+    }
+    const perObstacle=(totalTreats-3)/track.length;
+    track.forEach((item,i)=>{
+      item.count=Math.round((i+1)*perObstacle)-Math.round(i*perObstacle);
+    });
+    return track;
+  }
+  function better(meters,treats,bestMeters,bestTreats) {
+    return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
+      (treats??-1)>(bestTreats??-1));
+  }
   function hit(item,travel,lift) {
     if (Math.abs(item.x-travel)>item.span/2) return false;
     return item.kind==='bee' ? lift>item.clearance : lift<item.clearance;
   }
-  return {finish,recovery,jumpPeriod,pace,height,obstacle,hit};
+  return {finish,recovery,jumpPeriod,pace,height,obstacle,hit,totalTreats,layout,better};
 })();
 if(typeof module!=='undefined') module.exports=course;

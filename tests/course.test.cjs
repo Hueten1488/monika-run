@@ -60,3 +60,22 @@ test('The course accelerates and requires tighter timing at the end',()=>{
     assert.ok(group.every(item=>tolerance(item)>.18));
   }
 });
+
+test('All tracks offer exactly 600 treats across the whole race',()=>{
+  for(let seed=0;seed<500;seed++){
+    let state=seed;
+    const track=course.layout(()=> (state=(Math.imul(state,1664525)+1013904223)>>>0) / 4294967296);
+    assert.equal(track.reduce((sum,item)=>sum+item.count,3),600);
+    assert.ok(track.every(item=>item.count>=2));
+  }
+});
+
+test('Treats only improve a personal best at the finish',()=>{
+  assert.equal(course.better(1400,200,1400,100),false);
+  assert.equal(course.better(2499,600,2500,10),false);
+  assert.equal(course.better(2500,0,2499,500),true);
+  assert.equal(course.better(2500,450,2500,null),true);
+  assert.equal(course.better(2500,500,2500,499),true);
+  assert.equal(course.better(2500,500,2500,500),false);
+  assert.equal(course.better(2500,499,2500,500),false);
+});
