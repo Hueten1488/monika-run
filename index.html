@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Моника · Большой забег</title>
+  <link rel="icon" href="assets/treat.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="game.js"></script>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="play" viewBox="0 0 32 32"><path d="M7 6Q7 1 12 4L28 13Q32 16 28 19L12 28Q7 31 7 26Z" fill="currentColor"/></symbol>
+  <symbol id="volume" viewBox="0 0 32 32"><path d="M4 10H9L16 4Q18 3 18 6V26Q18 29 16 28L9 22H4Q2 22 2 20V12Q2 10 4 10" fill="currentColor"/><path d="M22 11Q26 16 22 21M26 7Q34 16 26 25" class="line"/></symbol>
+  <symbol id="quiet" viewBox="0 0 32 32"><path d="M4 10H9L16 4Q18 3 18 6V26Q18 29 16 28L9 22H4Q2 22 2 20V12Q2 10 4 10" fill="currentColor"/><path d="M23 13L29 19M29 13L23 19" class="line"/></symbol>
+  <symbol id="pause" viewBox="0 0 32 32"><g fill="currentColor"><rect x="6" y="4" width="7.5" height="24" rx="3"/><rect x="18.5" y="4" width="7.5" height="24" rx="3"/></g></symbol>
+  <symbol id="cross" viewBox="0 0 32 32"><path d="M8 8L24 24M8 24L24 8" class="line" style="stroke-width:5"/></symbol>
+  <symbol id="heart" viewBox="0 0 36 34"><path fill="currentColor" stroke="#9c392e" stroke-width="2.4" d="M18 31C16 31 2 21 2 12C2 1 14 0 18 8C22 0 34 1 34 12C34 21 20 31 18 31Z"/><path d="M7 12Q7 9 10 8" class="line" style="stroke:#fff4db"/></symbol>
+</svg>
+<main id="app" data-mode="home">
+  <canvas id="park" aria-label="Дорожка в парке. Прыгай через лужи и собирай косточки."></canvas>
+  <header>
+    <div id="best" class="chip"><img src="assets/cup.svg" alt="">Рекорд <b id="record">0 м</b></div>
+    <div id="stats" hidden>
+      <div id="lives" class="chip" role="img" aria-label="3 сердечка">
+        <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
+      </div>
+      <div class="chip"><img src="assets/treat.svg" alt="Косточки"><span id="treats">0</span></div>
+      <div id="meters" class="chip">0 м</div>
+    </div>
+    <div class="tools">
+      <button id="sound" class="round" aria-label="Выключить звук"><svg><use href="#volume"/></svg></button>
+      <button id="help" class="round" aria-label="Как играть">?</button>
+      <button id="stop" class="round" aria-label="Пауза" hidden><svg><use href="#pause"/></svg></button>
+    </div>
+  </header>
+  <div id="home">
+    <h1><img src="assets/logo.webp" alt="Моника. Большой забег"></h1>
+    <button class="action" id="start" disabled><svg><use href="#play"/></svg>Играть</button>
+  </div>
+  <div id="message" role="status" hidden></div>
+  <div id="shade" hidden>
+    <section role="dialog" aria-modal="true" aria-labelledby="heading">
+      <button class="round" id="close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
+      <h2 id="heading"></h2>
+      <div id="how">
+        <p>Моника бежит сама. Нажми на экран или пробел, чтобы прыгнуть.</p>
+        <p><img src="assets/puddle.svg" alt="">Перепрыгивай лужи, чтобы не потерять сердечко.</p>
+        <p><img src="assets/treat.svg" alt="">Собери 15 косточек, чтобы вернуть одно сердечко.</p>
+      </div>
+      <div id="result">
+        <div id="distance"></div>
+        <div class="outcome"><img src="assets/treat.svg" alt="Косточки"><span id="total"></span><img src="assets/cup.svg" alt="Рекорд"><span id="high"></span></div>
+      </div>
+      <button class="action" id="go"></button>
+      <button class="link" id="back">В меню</button>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 82">
+ <defs>
+  <linearGradient id="water" x2=".2" y2="1"><stop stop-color="#39a4e5"/><stop offset=".5" stop-color="#6cdbff"/><stop offset="1" stop-color="#adf1ff"/></linearGradient>
+  <path id="pool" d="M55 27C65 13 95 17 106 13Q154 2 185 15C206 21 233 13 243 29C251 36 288 31 293 44C298 54 262 56 243 56C219 56 225 66 192 66C163 66 151 75 119 69C95 62 76 72 63 58C56 50 6 55 6 43C6 34 44 35 55 27Z"/>
+ </defs>
+ <use href="#pool" fill="#da8646" stroke="#e8aa56" stroke-width="6" transform="translate(0 3)"/>
+ <use href="#pool" stroke="#467aa1" stroke-width="3" fill="url(#water)"/>
+ <path fill="#f3ffff" d="M41 39Q80 39 85 32C96 21 102 26 131 25C109 29 107 36 93 38Q75 40 41 39M175 52Q218 51 228 45T279 43Q247 44 240 48T175 52M109 60Q129 56 152 58Q141 62 109 60"/>
+ <g fill="#eaffff"><ellipse cx="145" cy="24" rx="8" ry="2"/><ellipse cx="179" cy="36" rx="17" ry="2"/><ellipse cx="88" cy="48" rx="8" ry="2"/><path d="M209 13Q210 26 222 26Q210 27 209 39Q208 27 196 26Q208 26 209 13M67 36Q68 45 76 45Q68 46 67 54Q66 46 58 45Q66 45 67 36"/></g>
+ <g fill="#8dddff" stroke="#478bbb" stroke-width="1.8"><ellipse cx="33" cy="60" rx="10" ry="3.6"/><ellipse cx="267" cy="63" rx="8" ry="3"/><ellipse cx="259" cy="22" rx="8" ry="3"/></g>
+</svg>
