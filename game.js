@@ -14,6 +14,22 @@ let mode = 'home', animationTime = 0, lastTime = 0;
 let run, particles = [], audio, muted = read('mute') === 1;
 let record = read('best');
 let ready = false;
+const dogs = {monika:'Моника',olympus:'Олимпус'};
+function pref(key) {
+  try {return localStorage.getItem('monika.'+key)} catch {return null}
+}
+function dogPref(key){return pref(key)==='olympus'?'olympus':'monika'}
+let dog=dogPref('dog'), bestDog=dogPref('bestDog');
+function chooseDog(id){
+  dog=id;
+  for (const btn of document.querySelectorAll('.dog')) btn.setAttribute('aria-pressed',String(btn.dataset.dog===dog));
+  if (ready) {
+    write('dog',dog);
+    draw();
+  }
+}
+for(const button of document.querySelectorAll('.dog')) button.onclick=()=>chooseDog(button.dataset.dog);
+chooseDog(dog);
 function read(key) {
   try { return Math.max(0,Number(localStorage.getItem('monika.' + key)) || 0); }
   catch { return 0; }
@@ -69,6 +85,7 @@ function setMode(next) {
   $('stats').hidden = home;
   $('stop').hidden = next !== 'run';
   $('help').hidden = !home;
+  $('openBoard').hidden = next !== 'end';
   $('record').textContent = record + ' м';
   $('shade').hidden = !dialog;
   $('home').inert = document.querySelector('header').inert = dialog;
@@ -115,6 +132,8 @@ function end() {
   run.newBest = Math.floor(run.meters) > record;
   if (run.newBest) {
     record = Math.floor(run.meters);
+    bestDog=dog;
+    write('bestDog',bestDog);
     write('best',record);
   }
   melody(run.newBest ? [523,659,784,1047] : [494,392,330]);
@@ -212,7 +231,7 @@ function tick(dt) {
   if (Math.floor(run.meters)!==lastMeter) {
     $('meters').textContent = Math.floor(run.meters)+' м';
     if (Math.floor(run.meters)%100===0 && run.hint<=0) {
-      message(Math.floor(run.meters)+' м! Молодец, Моника!');
+      message(Math.floor(run.meters)+' м! Браво, '+dogs[dog]+'!');
       melody([784,988,1175]);
     }
   }
@@ -318,29 +337,37 @@ function treat(x,y,w,phase) {
   star(x+w*.41,y+w*.25,w*(.09-.03*a));
 }
 function title() {
-  const unit = Math.min(width*.61,height*.515);
+  const portrait=width<=height*1.1;
+  const unit = Math.min(width*.61,height*(portrait ? .436 : .515));
   const x = width*.5-unit*.33;
-  const y = height*.564;
+  const y = height*(portrait ? .534 : .564);
   const wave = reduceMotion ? 0 : Math.sin(animationTime*2.7);
-  const bone = Math.min(height*.095,width*.098);
+  const bone = Math.min(height*(portrait ? .083 : .095),width*.098);
   const cx = x+unit*.55+bone*1.65;
-  shadow(x,height*.738,unit*.85);
-  sprite(pictures.puddle,cx,height*.727,bone*3.1);
-  sprite(pictures.monika,x,y+wave*unit*.013,unit,unit*2/3,-.055+wave*.018);
+  if (!portrait) {
+    shadow(x,height*.738,unit*.85);
+    sprite(pictures.puddle,cx,height*.727,bone*3.1);
+  }
+  sprite(pictures[dog],x,y+wave*unit*.013,unit,unit*2/3,-.055+wave*.018);
   for(let i=-1;i<=1;i++) treat(cx+i*bone*1.27,y+(i*i*.85-.48)*bone-Math.max(0,height-width)*.07,bone,i+1);
 }
 function runner() {
   const t = air();
   const lift = t*jumpHeight;
   const frame = run.jump ? 0 : Math.floor(run.step*6)%6;
-  const fw = pictures.run.width/3, fh = pictures.run.height/2;
+  const sheet = dog==='monika' ? pictures.run : pictures.pugRun;
+  const fw = sheet.width/3, fh = sheet.height/2;
   const base = road - lift - [20,1,0,4,0,9][frame]*size/fw;
   shadow(playerX,road+size*.019,size*(1.07-.38*t));
   ctx.save();
   if (run.hurt && !reduceMotion && Math.floor(run.hurt*10)%2) ctx.globalAlpha=.52;
   ctx.translate(playerX,base-size*.34);
   if (run.jump) ctx.rotate(.35*(.5-run.jump/jumpPeriod));
-  ctx.drawImage(pictures.run,frame%3*fw,Math.floor(frame/3)*fh,fw,fh,-size*.5,-size*.35,size,size*fh/fw);
+  // The pug's last pose extends slightly left of its grid cell.
+  const split = dog==='olympus' && frame>=4;
+  const sx = split && frame===5 ? 1156 : frame%3*fw;
+  const sw = split ? (frame===4 ? 1156-fw : sheet.width-1156) : fw;
+  ctx.drawImage(sheet,sx,Math.floor(frame/3)*fh,sw,fh,-size*.5,-size*.35,size,size*fh/fw);
   ctx.restore();
 }
 function draw() {
@@ -372,7 +399,7 @@ function draw() {
 function frame(time) {
   const dt = Math.min(.075,(time-lastTime)/1000);
   lastTime = time;
-  if (mode==='run' || (mode==='home' && !reduceMotion)) {
+  if (mode==='run' || (mode==='home' && !reduceMotion && !$('board').open)) {
     animationTime+=dt;
     if (mode==='run') {
       // Small substeps prevent a skipped frame from passing through a collectible.
@@ -416,6 +443,7 @@ canvas.onpointerdown=e=>{
   }
 };
 window.addEventListener('keydown',e=>{
+  if ($('board').open) return;
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.code==='Escape' || e.code==='KeyP') {
     if (mode==='run') pause();
@@ -434,7 +462,7 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','puddle.svg','treat.svg'].map(async filename=>{
+Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename;
   await img.decode();
@@ -448,3 +476,107 @@ Promise.all(['park.webp','monika.webp','run.webp','puddle.svg','treat.svg'].map(
   $('message').textContent='Не удалось загрузить картинки. Обнови страницу.';
   $('message').hidden=false;
 });
+
+// Shared leaderboard. No upload until the player explicitly submits their best.
+const scoreURL='https://monika-run-scores.velvetycoin3.chatgpt.site/api/scores';
+const board=$('board');
+let myRow=null, pending=false;
+function playerKey(){
+  const key=pref('playerKey');
+  if (key) return key;
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  const generated=Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('');
+  write('playerKey',generated);
+  return pref('playerKey');
+}
+function entry(tag,cls,value) {
+  const el=document.createElement(tag);
+  el.className=cls;
+  el.textContent=value;
+  return el;
+}
+function showScores(rows,action){
+  const list=$('standings');
+  myRow=rows.find(r=>r.mine);
+  const items=rows.map(r=>{
+    const row=entry('li',r.mine?'mine':'','');
+    const name=entry('span','name',r.nick);
+    name.append(entry('small','',dogs[r.dog]+(r.mine?' · ты':'')));
+    row.append(entry('span','place',r.place),entry('span','portrait '+r.dog,''),name,entry('strong','',r.meters+' м'));
+    return row;
+  });
+  const oldTop=list.scrollTop;
+  list.replaceChildren(...items);
+  list.scrollTop=action==='submit'?0:oldTop;
+  if(action==='submit') list.querySelector('.mine')?.scrollIntoView({block:'nearest'});
+  $('feedback').textContent=myRow ? 'Твоё место — '+myRow.place+' · '+myRow.meters+' м' :
+    action==='remove'?'Результат убран. Личный рекорд сохранён.':
+    !record?'Заверши забег, чтобы попасть в таблицу.':
+    !rows.length?'Пока нет результатов. Открой счёт!':'';
+  $('unlist').hidden=!myRow;
+  $('submitBest').hidden=!record || record<40 || (myRow && myRow.meters>=record);
+  $('nickname').disabled=$('nickname').hidden=$('nickLabel').hidden=!!myRow;
+  $('publishScore').textContent=(myRow?'Обновить':'Опубликовать')+' · '+record+' м';
+}
+async function scores(action='mine'){
+  if (pending) return;
+  const key=action==='submit'?playerKey():pref('playerKey');
+  if(action==='submit' && !key){
+    $('feedback').textContent='Разреши сохранение данных в браузере, чтобы записать результат.';
+    return;
+  }
+  const nick=myRow?.nick || $('nickname').value.trim().normalize('NFC');
+  if (action==='submit' && !/^[a-zа-яё0-9][a-zа-яё0-9 _-]{0,15}$/i.test(nick)){
+    $('feedback').textContent='Начни ник с буквы или цифры. Можно добавить пробел, дефис или подчёркивание.';
+    return;
+  }
+  pending=true;
+  const stop=new AbortController();
+  const timer=setTimeout(()=>stop.abort(),12000);
+  const controls=[$('publishScore'),$('refreshScores'),$('unlist')];
+  controls.forEach(button=>button.disabled=true);
+  $('feedback').textContent=action==='mine'?'Загружаем рекорды…':'Сохраняем…';
+  try {
+    const payload={key,action};
+    if(action==='submit') Object.assign(payload,{nick,meters:record,dog:bestDog});
+    const result=await fetch(scoreURL,{
+      ...(key?{method:'POST',body:JSON.stringify(payload)}:{}),
+      cache:'no-store',credentials:'omit',signal:stop.signal
+    });
+    if(result.status===409){
+      $('feedback').textContent='Ник уже занят. Выбери другой.';
+      return;
+    }
+    if(!result.ok) throw Error();
+    const data=await result.json();
+    showScores(data.rows,action);
+  }catch{
+    $('feedback').textContent='Нет связи с таблицей. Личный рекорд на месте. Попробуй обновить.';
+  }finally{
+    clearTimeout(timer);
+    controls.forEach(button=>button.disabled=false);
+    pending=false;
+  }
+}
+function openScores(){
+  $('localBest').textContent=record?'Личный рекорд · '+record+' м · '+dogs[bestDog]:'Общий зачёт по дистанции';
+  board.showModal();
+  board.scrollTop=0;
+  if(location.origin!=='https://hueten1488.github.io'){
+    $('refreshScores').hidden=true;
+    const link=entry('a','','Открыть игру с общей таблицей');
+    link.href='https://hueten1488.github.io/monika-run/#scores';
+    $('feedback').replaceChildren(link);
+    return;
+  }
+  scores();
+}
+$('best').onclick=$('openBoard').onclick=openScores;
+$('refreshScores').onclick=()=>scores();
+$('submitBest').onsubmit=e=>{e.preventDefault();scores('submit')};
+$('unlist').onclick=()=>{
+  if(confirm('Убрать результат из общей таблицы? Личный рекорд останется в этом браузере.')) scores('remove');
+};
+$('boardClose').onclick=()=>board.close();
+board.onclose=()=>document.activeElement?.blur();
+if(location.hash==='#scores') openScores();

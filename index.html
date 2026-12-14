@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Моника · Большой забег</title>
+  <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="game.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="game.js?v=2"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -20,7 +20,7 @@
 <main id="app" data-mode="home">
   <canvas id="park" aria-label="Дорожка в парке. Прыгай через лужи и собирай косточки."></canvas>
   <header>
-    <div id="best" class="chip"><img src="assets/cup.svg" alt="">Рекорд <b id="record">0 м</b></div>
+    <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg" alt="">Рекорды <b id="record">0 м</b></button>
     <div id="stats" hidden>
       <div id="lives" class="chip" role="img" aria-label="3 сердечка">
         <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
@@ -35,7 +35,11 @@
     </div>
   </header>
   <div id="home">
-    <h1><img src="assets/logo.webp" alt="Моника. Большой забег"></h1>
+    <h1><img src="assets/league.webp" alt="Хвостатая лига"></h1>
+    <div id="roster" role="group" aria-label="Выбери собаку">
+      <button class="chip dog" data-dog="monika" aria-pressed="true"><span class="portrait monika"></span>Моника</button>
+      <button class="chip dog" data-dog="olympus" aria-pressed="false"><span class="portrait olympus"></span>Олимпус</button>
+    </div>
     <button class="action" id="start" disabled><svg><use href="#play"/></svg>Играть</button>
   </div>
   <div id="message" role="status" hidden></div>
@@ -44,7 +48,7 @@
       <button class="round" id="close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
       <h2 id="heading"></h2>
       <div id="how">
-        <p>Моника бежит сама. Нажми на экран или пробел, чтобы прыгнуть.</p>
+        <p>Собака бежит сама. Нажми на экран или пробел, чтобы прыгнуть.</p>
         <p><img src="assets/puddle.svg" alt="">Перепрыгивай лужи, чтобы не потерять сердечко.</p>
         <p><img src="assets/treat.svg" alt="">Собери 15 косточек, чтобы вернуть одно сердечко.</p>
       </div>
@@ -52,10 +56,30 @@
         <div id="distance"></div>
         <div class="outcome"><img src="assets/treat.svg" alt="Косточки"><span id="total"></span><img src="assets/cup.svg" alt="Рекорд"><span id="high"></span></div>
       </div>
+      <button class="chip" id="openBoard" hidden><img src="assets/cup.svg" alt="">Таблица рекордов</button>
       <button class="action" id="go"></button>
       <button class="link" id="back">В меню</button>
     </section>
   </div>
+  <dialog id="board" aria-labelledby="boardTitle">
+    <section>
+      <button class="round" id="boardClose" aria-label="Закрыть рекорды"><svg><use href="#cross"/></svg></button>
+      <h2 id="boardTitle"><img src="assets/cup.svg" alt="">Рекорды</h2>
+      <p class="caption" id="localBest"></p>
+      <ol id="standings" aria-label="Общий зачёт"></ol>
+      <p id="feedback" role="status" aria-live="polite"></p>
+      <form id="submitBest" hidden>
+        <label for="nickname" id="nickLabel">Ник для таблицы</label>
+        <input id="nickname" placeholder="Твой ник" autocomplete="off" maxlength="16" required>
+        <p class="caption">Ник, собаку и дистанцию увидят все игроки.</p>
+        <button class="action" id="publishScore">Опубликовать</button>
+      </form>
+      <div class="boardTools">
+        <button class="link" id="refreshScores">Обновить</button>
+        <button class="link" id="unlist" hidden>Убрать мой счёт</button>
+      </div>
+    </section>
+  </dialog>
 </main>
 </body>
 </html>

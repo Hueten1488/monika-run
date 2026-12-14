@@ -84,8 +84,8 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 .outcome img+span+img{margin-left:.5em}
 #message{position:absolute;left:50%;translate:-50% 0;top:18%;text-align:center;white-space:nowrap;padding:.45em 1em .55em;border-radius:2em;font-size:clamp(16px,3vmin,40px);pointer-events:none}
 @media (max-aspect-ratio: 11/10) {
-  h1{top:max(14%,calc(env(safe-area-inset-top) + 60px));width:min(90vw,68vh)}
-  #start{font-size:min(10vw,5.4vh)}
+  h1{top:max(11%,calc(env(safe-area-inset-top) + 60px));width:min(90vw,56vh)}
+  #start{font-size:min(10vw,4.9vh)}
 }
 @media (max-width:560px){
   :root{--gap:12px;--unit:42px}
@@ -104,4 +104,53 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
   .link{margin-top:.4em}
   #how p{margin:.5em auto}
   #message{top:21%}
+}
+
+/* Dog selection and shared results */
+#best{pointer-events:auto;font-size:calc(var(--unit)*.345)}
+#best b{border-left:2px solid #efcd95;padding-left:.45em;margin-left:.13em}
+#roster{position:absolute;top:83%;left:50%;translate:-50% -50%;display:flex;align-items:center;gap:max(41vh,210px)}
+#roster .dog{pointer-events:auto;position:relative;font-size:clamp(16px,2.7vh,32px);padding:0 .82em 0 .22em;gap:.45em;min-height:2.55em}
+.dog[aria-pressed=true]{background:linear-gradient(#ff7399,#ec275c);box-shadow:inset 0 .14em #ffb6c8,inset 0 -.16em #ba1840,0 .11em var(--ink),0 .08em 0 .22em #fff7da,0 .31em .25em #7a3d175c;color:white;text-shadow:0 1px #b21942}
+.portrait{display:block;width:2em;height:2em;flex:none;border:2px solid #af5b25;border-radius:50%;background:#ffe5a7 no-repeat 88% 12%/230% auto}
+.monika{background-image:url(assets/monika.webp)}
+.olympus{background-image:url(assets/olympus.webp);background-position:88% 20%}
+#openBoard{font-size:1em;height:2.45em;margin:.9em auto 0}
+#board{color:inherit;background:transparent;border:0;text-align:center;padding:16px;max-width:100%;max-height:100dvh;overflow:auto;touch-action:pan-y;overscroll-behavior:contain}
+#board::backdrop{background:#15223866;backdrop-filter:blur(4px)}
+#board section{width:min(calc(100vw - 32px),465px);padding:1.2em .95em .65em;font-size:clamp(16px,2.2vmin,19px)}
+#boardTitle{display:flex;gap:.28em;align-items:center;justify-content:center;margin:0 auto .3em}
+#boardTitle img{width:1.22em}
+#boardClose{position:absolute;right:-.2em;top:-.15em;font-size:22px;width:42px;height:42px}
+#board .caption{font-size:.89em;color:#935227;margin:.6em 0}
+#standings{padding:0;max-height:min(38dvh,322px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;margin:.8em auto}
+#standings li{display:flex;align-items:center;gap:.48em;padding:.35em .46em;background:#fffdf7;margin:.28em 0;border-radius:.9em;text-align:left;border:2px solid #f6ddb5}
+#standings .mine{background:#ffedb1;border-color:#ee9e2f}
+#standings .place{font-size:.94em;min-width:1.8em;text-align:center}
+#standings .name{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.14}
+#standings small{display:block;color:#9b5626;font-size:.81em}
+#standings strong{white-space:nowrap;color:#c23d31}
+#feedback{font-size:.95em;line-height:1.35;margin:.7em auto}
+#submitBest{border-top:2px dashed #e2bc82;padding:.8em .4em .25em}
+#nickname{display:block;width:100%;padding:.55em .75em;font:inherit;color:var(--ink);border:2px solid #b67a46;background:#fffcf4;border-radius:.8em;user-select:text;-webkit-user-select:text;margin:.45em auto;touch-action:manipulation}
+#publishScore{font-size:1.17em;min-width:80%;margin:.9em auto .6em}
+.boardTools{display:flex;justify-content:space-evenly}
+.boardTools .link{margin:0;padding:.6em .3em;font-size:.91em;min-height:42px}
+#board a{color:#943727}
+@media (max-aspect-ratio:11/10) {
+  #roster{top:70.5%;gap:clamp(10px,4vw,27px)}
+  #roster .dog{font-size:clamp(14px,4.2vw,22px);height:2.75em;padding-right:.68em}
+  #start{top:83.5%}
+}
+@media (max-height:520px) and (orientation:landscape) {
+  #roster{gap:204px}
+  #roster .dog{font-size:14px;padding-right:.6em}
+  #board section{padding-top:.6em}
+  #boardTitle{font-size:1.45em}
+  #standings{max-height:32dvh}
+}
+@media (max-width:480px) and (orientation:landscape) {
+  #roster{gap:175px}
+  #roster .dog{font-size:12px;padding:.2em .45em}
+  #roster .portrait{display:none}
 }
