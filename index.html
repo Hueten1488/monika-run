@@ -1,13 +1,14 @@
 <!doctype html>
-<html lang="ru" data-build="1f68f65b2b8cbc79" data-assets="6c2e82ec6a019f18">
+<html lang="ru" data-build="b967e66d9464723d" data-assets="6c2e82ec6a019f18">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg?v=6c2e82ec6a019f18">
-  <link rel="stylesheet" href="style.css?v=f81c2161eaf00b3b">
+  <link rel="stylesheet" href="style.css?v=a91d81bbe939d0cf">
   <script defer src="course.js?v=aaecc25931a71786"></script>
-  <script defer src="game.js?v=8fb83e764c0103fe"></script>
+  <script defer src="gestures.js?v=d0088e349ecb872e"></script>
+  <script defer src="game.js?v=e5262e08d7e3e7dc"></script>
   <script defer src="updates.js?v=148db9e0d45c48ac"></script>
 </head>
 <body>
@@ -20,7 +21,7 @@
   <symbol id="heart" viewBox="0 0 36 34"><path fill="currentColor" stroke="#9c392e" stroke-width="2.4" d="M18 31C16 31 2 21 2 12C2 1 14 0 18 8C22 0 34 1 34 12C34 21 20 31 18 31Z"/><path d="M7 12Q7 9 10 8" class="line" style="stroke:#fff4db"/></symbol>
 </svg>
 <main id="app" data-mode="home">
-  <canvas id="park" aria-label="Дорожка в парке. Прыжок — касание или пробел. Два нажатия — высокий прыжок. Подкат — кнопка или стрелка вниз."></canvas>
+  <canvas id="park" aria-label="Дорожка в парке. Прыжок — касание или пробел. Два нажатия — высокий прыжок. Подкат — удержание экрана или стрелка вниз."></canvas>
   <header>
     <button id="profile" class="chip" aria-label="Сменить игрока" hidden>
       <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="5"/><path d="M2 21c0-11 20-11 20 0Z"/></svg>
@@ -45,9 +46,6 @@
     <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="2500" aria-valuenow="0"><div id="progress"></div></div>
     <img src="assets/flag.svg?v=6c2e82ec6a019f18" alt="">2 500 м
   </div>
-  <button id="slide" aria-label="Подкат" aria-keyshortcuts="ArrowDown S" hidden>
-    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 3Q8 2 9 2h6q1 0 1 1v8h5q2 0 1 1.5l-9 9q-1 1-2 0l-9-9Q1 11 3 11h5Z"/></svg>Подкат
-  </button>
   <div id="reward" hidden><img src="assets/note.svg?v=6c2e82ec6a019f18" alt=""><span id="timer"></span></div>
   <div id="home">
     <h1><img src="assets/league.webp?v=6c2e82ec6a019f18" alt="Хвостатая лига"></h1>
@@ -76,9 +74,9 @@
       <h2 id="heading"></h2>
       <div id="how">
         <p>Пробеги 2 500 м. У тебя три жизни без пополнения.</p>
-        <p><img src="assets/ball.svg?v=6c2e82ec6a019f18" alt=""><span>Касание или пробел — прыжок. Перепрыгивай мячи, барьеры и лужи.</span></p>
+        <p><img src="assets/ball.svg?v=6c2e82ec6a019f18" alt=""><span>Короткое касание или пробел — прыжок. Перепрыгивай мячи, барьеры и лужи.</span></p>
         <p><img src="assets/stack.svg?v=6c2e82ec6a019f18" alt=""><span>Перед ящиками быстро нажми дважды, чтобы прыгнуть выше.</span></p>
-        <p><img src="assets/gate.svg?v=6c2e82ec6a019f18" alt=""><span>Перед воротами нажми «Подкат» или стрелку вниз.</span></p>
+        <p><img src="assets/gate.svg?v=6c2e82ec6a019f18" alt=""><span>Для подката зажми экран до выхода из ворот. На клавиатуре нажми ↓ или S.</span></p>
         <p><img src="assets/bee.svg?v=6c2e82ec6a019f18" alt=""><span>Под пчелой беги без прыжка.</span></p>
         <p><img src="assets/note.svg?v=6c2e82ec6a019f18" alt=""><span>Купюра 5 000 ₽ появляется в случайном месте. Поймай её в прыжке, чтобы удвоить косточки на 30 секунд.</span></p>
       </div>

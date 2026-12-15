@@ -82,6 +82,7 @@ function resize() {
   if (ready) draw();
 }
 function setMode(next) {
+  gestures.reset();
   mode = next;
   $('app').dataset.mode = next;
   const home = next === 'home' || next === 'help';
@@ -91,7 +92,6 @@ function setMode(next) {
   $('race').hidden = next!=='run';
   updateBonus();
   $('stop').hidden = next !== 'run';
-  $('slide').hidden = next !== 'run';
   $('help').hidden = !home;
   $('openBoard').hidden = next !== 'end';
   $('sync').hidden=true;
@@ -113,7 +113,7 @@ function setMode(next) {
       $('recap').hidden=next!=='end';
       $('recap').textContent=run.finished ? (run.hits===0?'Без единой ошибки!':'Дистанция пройдена!') :
         ({bee:'Под пчелой беги без прыжка.',double:'Обе лужи нужно перепрыгнуть за раз.',hurdle:'На вершине прыжка окажись над барьером.',water:'Прыгай в начале дуги из косточек.',
-          stack:'Перед ящиками быстро нажми дважды.',gate:'У ворот нажми «Подкат» или стрелку вниз.',
+          stack:'Перед ящиками быстро нажми дважды.',gate:'Зажми экран перед воротами и отпусти за ними.',
           ball:'Мяч катится навстречу. Прыгай по дуге косточек.'})[run.lastHit];
       $('total').textContent = run.treats;
       $('high').textContent=bestTreats==null ? record+' м' : boneCount(bestTreats);
@@ -166,7 +166,6 @@ function start() {
   if (!ready || !player || signingIn) return;
   enableAudio();
   particles = [];
-  $('slide').classList.remove('sliding');
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
     hits:0,scroll:0,doubleUntil:0,warned:false,finished:false,celebration:0};
@@ -174,7 +173,7 @@ function start() {
   hud();
   setMode('run');
   melody([523,659,784]);
-  message(matchMedia('(pointer:coarse)').matches ? 'Коснись экрана для прыжка' : 'Прыжок — пробел или клик',2.45);
+  message(matchMedia('(pointer:coarse)').matches ? 'Касание — прыжок, удержание — подкат' : 'Прыжок — пробел, подкат — ↓',2.45);
 }
 function end() {
   const meters=Math.floor(run.meters);
@@ -213,6 +212,13 @@ function slide() {
   if(mode!=='run' || !run.life || run.finished || run.duck>.16 || run.jump>.16) return;
   run.jump=run.buffer=run.boostAt=0;
   run.duck=course.slidePeriod;
+  slideEffect();
+}
+function sliding() {
+  return run.duck>0 || (gestures.held && !run.jump);
+}
+function slideEffect() {
+  if(run.jump || run.finished || !run.life) return;
   burst(playerX,road,'dust',9);
   tone(360,125,.22,.05);
 }
@@ -236,10 +242,11 @@ function introduce(item,dx) {
   if (!item.introduction || dx<0 || dx>1.42*run.speed) return;
   item.introduction=false;
   message({bee:'Пчела! Беги без прыжка',hurdle:'Перепрыгни барьер!',double:'Две лужи — один прыжок!',
-    stack:'Ящики! Нажми дважды для прыжка',gate:'Ворота! Нажми «Подкат» у входа',
+    stack:'Ящики! Нажми дважды для прыжка',gate:'Ворота! Зажми экран для подката',
     ball:'Мяч! Прыгай по косточкам'}[item.kind],1.52);
 }
 function celebrate() {
+  gestures.reset();
   run.finished=true;
   run.celebration=.95;
   run.jump=0;
@@ -266,6 +273,7 @@ function collect(item,x,y) {
 function splash(item) {
   item.used = true;
   run.life--;
+  if(!run.life) gestures.reset();
   run.lastHit=item.kind;
   run.hits++;
   run.hurt=.48;
@@ -327,7 +335,7 @@ function tick(dt) {
     const dx=item.x-run.travel;
     if (item.kind!=='treat') {
       introduce(item,dx);
-      if (!run.hurt && course.hit(item,run.travel,air(),run.duck>0)) {
+      if (!run.hurt && course.hit(item,run.travel,air(),sliding())) {
         splash(item);
         if (!run.life) break;
       }
@@ -462,17 +470,17 @@ function title() {
   for(let i=-1;i<=1;i++) treat(cx+i*bone*1.27,y+(i*i*.85-.48)*bone-Math.max(0,height-width)*.07,bone,i+1);
 }
 function runner() {
-  $('slide').classList.toggle('sliding',run.duck>0);
+  const duck=sliding();
   const t = air();
   const lift = t*jumpHeight;
-  const frame = run.finished || run.duck ? 2 : run.jump ? 0 : Math.floor(run.step*6)%6;
+  const frame = run.finished || duck ? 2 : run.jump ? 0 : Math.floor(run.step*6)%6;
   const sheet = dog==='monika' ? pictures.run : pictures.pugRun;
   const fw = sheet.width/3, fh = sheet.height/2;
   const base = road - lift - [20,1,0,4,0,9][frame]*size/fw;
   shadow(playerX,road+size*.019,size*(1.07-.38*t));
   ctx.save();
   if (run.hurt && !reduceMotion && Math.floor(run.hurt*10)%2) ctx.globalAlpha=.52;
-  if(run.duck) {
+  if(duck) {
     ctx.strokeStyle='#fff5cf';ctx.lineWidth=size*.025;ctx.lineCap='round';
     for(let i=0;i<3;i++){
       const y=road-size*(.06+i*.095);
@@ -626,16 +634,7 @@ $('sound').onclick=()=>{
   tone(660,970,.19);
   $('sound').blur();
 };
-canvas.onpointerdown=e=>{
-  if (e.isPrimary && e.button===0) {
-    enableAudio();
-    jump();
-  }
-};
-$('slide').onpointerdown=e=>{
-  if(e.isPrimary && e.button===0) {e.preventDefault();slide()}
-};
-$('slide').onclick=e=>{if(!e.detail) slide()};
+const gestures=bindGestures(canvas,()=>mode==='run' && run.life>0 && !run.finished,jump,slideEffect);
 window.addEventListener('keydown',e=>{
   if ($('board').open || e.target.tagName==='INPUT') return;
   if (mode==='home' && (!player || signingIn)) return;

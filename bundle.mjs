@@ -28,9 +28,9 @@ const uri = name => 'data:'+types[name.split('.').pop()]+';base64,'+readFileSync
 const images = ['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','bee.svg','hurdle.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg'];
 const inline = source => source.replace(assetURL, (_, name) => uri(name));
 const styles = inline(css.replace(/background:url\(assets\/park\.webp\?v=\w+\) center\/cover/,'background:#91e6f4'));
-const script = 'window.embeddedAssets='+JSON.stringify(Object.fromEntries(images.map(name=>[name,uri(name)])))+';\n'+read('course.js')+';\n'+read('game.js');
+const script = 'window.embeddedAssets='+JSON.stringify(Object.fromEntries(images.map(name=>[name,uri(name)])))+';\n'+read('course.js')+';\n'+read('gestures.js')+';\n'+read('game.js');
 const portable = inline(html)
   .replace(/<link rel="stylesheet" href="style\.css\?v=\w+">/,()=>'<style>'+styles+'</style>')
-  .replace(/<script defer src="(?:course|game|updates)\.js\?v=\w+"><\/script>/g,'')
+  .replace(/<script defer src="(?:course|gestures|game|updates)\.js\?v=\w+"><\/script>/g,'')
   .replace('</body>',()=>'<script>\n'+script+'\n</script>\n<!--\n'+read('assets/Nunito-LICENSE.txt')+'\n-->\n</body>');
 writeFileSync('Моника.html',portable);
