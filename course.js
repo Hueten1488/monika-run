@@ -154,9 +154,16 @@ const course = (() => {
   function landedStreak({flipStart,flipStreak,jumpHit}) {
     return flipStart && !jumpHit ? flipStreak+1 : 0;
   }
-  function boneValue({flipStart,flipStreak=0,doubleUntil,time}) {
-    const multiplier=flipStart ? Math.min(5,2+flipStreak) : 1;
-    return multiplier*(time<doubleUntil ? 2 : 1);
+  function activeStreak(run) {
+    return run.flipStart ? landedStreak(run) : run.flipStreak;
+  }
+  function jetActive({jetUntil,time}) {
+    return jetUntil>time+1e-8;
+  }
+  function boneValue(run) {
+    const {flipStart,flipStreak=0,doubleUntil,time}=run;
+    const multiplier=flipStart ? 2+flipStreak : jetActive(run) ? 1+flipStreak : 1;
+    return Math.min(5,multiplier)*(time<doubleUntil ? 2 : 1);
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -179,6 +186,7 @@ const course = (() => {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
   return {finish,sprint,length,legs,legAt,timeAt,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
-    jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect,boneValue,landedStreak};
+    jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect,
+    boneValue,landedStreak,activeStreak,jetActive};
 })();
 if(typeof module!=='undefined') module.exports=course;

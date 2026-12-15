@@ -126,7 +126,7 @@ function doubling() {
   return run.doubleUntil>run.time;
 }
 function flying() {
-  return run.jetUntil>run.time+1e-8;
+  return course.jetActive(run);
 }
 function magnetized() {
   return run.magnetUntil>run.time+1e-8;
@@ -145,16 +145,16 @@ function updateBonus() {
   $('noteIcon').hidden=!double;
   const value=active ? course.boneValue(run) : 1;
   $('treats').parentElement.classList.toggle('doubled',value>1);
-  $('treatMultiplier').hidden=!(active && run.flipStart);
+  $('treatMultiplier').hidden=!(active && (run.flipStart || (jet && value>1)));
   $('treatMultiplier').textContent='×'+value;
-  const count=active ? (run.flipStart ? course.landedStreak(run) : run.flipStreak) : 0;
+  const count=active ? course.activeStreak(run) : 0;
   $('combo').hidden=!count;
   if(count){
     $('comboCount').textContent=count;
     $('combo').classList.toggle('maxed',count>=4);
     [...$('comboStars').children].forEach((el,i)=>el.classList.toggle('lit',i<count));
   }
-  if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
+  if(jet) $('timer').textContent='Скорость ×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
   if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
 }
 function checkClock(previous) {
@@ -221,8 +221,8 @@ function checkJet(previous) {
     if(air()<.66) return;
     run.takeoff=air();
     run.jetUntil=run.time+course.jetSeconds;
-    // Taking off interrupts a flip, so it cannot add a clean landing.
-    if(!run.flipStart) run.flipStreak=0;
+    // Bank a flip in progress once. An ordinary takeoff keeps the previous streak.
+    run.flipStreak=course.activeStreak(run);
     run.jump=run.buffer=run.duck=run.boostAt=run.flipStart=run.landing=0;
     gestures.reset();
     burst(playerX,road-jumpHeight*run.takeoff-size*.34,'sparkle',22);

@@ -70,6 +70,29 @@ test('Clean backflips build up to five times, with the banknote applied last',()
   assert.equal(course.landedStreak(run),0);
 });
 
+test('Jetpack keeps the displayed combo and its multiplier until touchdown',()=>{
+  for(const streak of [0,1,2,3,4,8]){
+    for(const flipStart of [0,.5]){
+      const run={flipStart,flipStreak:streak,jumpHit:false,time:6,doubleUntil:0,jetUntil:0};
+      const count=streak+(flipStart?1:0);
+      const value=Math.min(5,count+1);
+      if(flipStart) assert.equal(course.boneValue(run),value);
+      run.flipStreak=course.activeStreak(run);
+      run.flipStart=0;
+      run.jetUntil=run.time+course.jetSeconds;
+      assert.equal(run.flipStreak,count);
+      assert.equal(course.boneValue(run),value);
+      run.time=run.jetUntil-.001;
+      assert.equal(course.boneValue(run),value);
+      run.time=run.jetUntil;
+      assert.equal(course.boneValue(run),1);
+      assert.equal(course.activeStreak(run),count);
+      run.flipStart=.5;
+      assert.equal(course.boneValue(run),Math.min(5,value+1));
+    }
+  }
+});
+
 test('A 30 fps player can score 3000 without flips on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
     const {track:items,bonuses}=generate(seed);
