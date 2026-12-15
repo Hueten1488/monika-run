@@ -416,18 +416,18 @@ function splash(item) {
   // Consume the whole obstacle, including both halves of a double puddle.
   item.used = true;
   run.hits++;
-  run.flipStreak=0;
-  run.jumpHit=true;
   if(run.shield==='active') {
     run.shield=run.travel<run.shieldX?'available':'spent';
     burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',24);
     tone(1160,450,.24,.06);
     tone(880,330,.26,.04,.05);
-    if(run.hint<=0) message('Щит спас сердечко!',1);
+    if(run.hint<=0) message(run.flipStreak ? 'Щит сохранил комбо!' : 'Щит спас сердечко!',1);
     updateBonus();
     hud();
     return;
   }
+  run.flipStreak=0;
+  run.jumpHit=true;
   run.life--;
   if(!run.life) gestures.reset();
   run.lastHit=item.kind;
