@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg">
-  <link rel="stylesheet" href="style.css?v=4">
-  <script defer src="course.js?v=4"></script>
-  <script defer src="game.js?v=4"></script>
+  <link rel="stylesheet" href="style.css?v=5">
+  <script defer src="course.js?v=5"></script>
+  <script defer src="game.js?v=5"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -53,6 +53,7 @@
         <input id="nickname" placeholder="Твой ник" aria-label="Твой ник" aria-describedby="loginNote loginError" enterkeyhint="go" autocapitalize="off" autocomplete="off" maxlength="16" spellcheck="false" required>
         <button class="action" id="enter">Войти</button>
       </div>
+      <label id="previous" hidden><input type="checkbox" id="importBest"><span id="previousText"></span></label>
       <p id="loginNote">Ник привязан к браузеру. Каждый новый рекорд автоматически появится в общей таблице под твоим ником.</p>
       <p id="loginError" role="status" hidden></p>
       <button type="button" class="link" id="cancelLogin" hidden>Отмена</button>

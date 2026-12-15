@@ -205,6 +205,8 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 #enter{font-size:1.16em;padding:.35em .93em .45em}
 #loginNote,#loginError,#sync{font-size:.89em;margin:1em 0 .1em;color:#80441e}
 #loginError{color:#ba173b}
+#login #previous{display:flex;align-items:center;text-align:left;gap:.6em;margin:1em 0 0;font-size:.94em;cursor:pointer}
+#importBest{flex:none;margin:0;width:1.35em;height:1.35em;accent-color:#c92a50;font:inherit}
 #cancelLogin{margin:.5em auto 0;padding:.1em .3em}
 #sync{margin:.55em 0}
 #standings .points{text-align:right}

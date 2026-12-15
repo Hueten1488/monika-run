@@ -635,21 +635,40 @@ function switchProfile(open) {
   $('cancelLogin').hidden=!player;
   $('nickname').value=player?.nick || pref('lastNick') || '';
   $('who').textContent=player?.nick || '';
+  $('importBest').checked=false;
+  updatePrevious();
   setMode('home');
   if (ready) draw();
 }
+// Before profiles, one best was kept per browser. Never publish it under a
+// newly entered name without asking which player should receive it.
+const previousMeters=read('best');
+const previousDog=dogPref('bestDog');
+let previousOwner='';
+function updatePrevious(){
+  const id=$('nickname').value.trim().normalize('NFC').toLowerCase();
+  $('previous').hidden=!onlineGame || !Number.isInteger(previousMeters) ||
+    previousMeters<40 || previousMeters>course.finish*10 || previousMeters<=read('imported') ||
+    (!!previousOwner && id!==previousOwner);
+  if($('previous').hidden) $('importBest').checked=false;
+  $('previousText').textContent='Перенести в рейтинг прошлый рекорд · '+previousMeters+' м · '+dogs[previousDog];
+}
+$('nickname').addEventListener('input',updatePrevious);
 async function restoreOldKey(){
   // Recognize a nickname already published before the login screen existed.
   const key=pref('playerKey');
-  if (!onlineGame || !key || pref('migrated')) return;
+  if (!onlineGame || !key || (pref('migrated') && previousMeters<=read('imported'))) return;
   const {rows}=await request({action:'mine',key});
   const old=rows.find(row=>row.mine);
   if(old) {
-    write('key.'+old.nick.toLowerCase(),key);
+    previousOwner=old.nick.toLowerCase();
+    write('key.'+previousOwner,key);
+    if(old.meters>=previousMeters) write('imported',previousMeters);
     if(!pref('lastNick')) write('lastNick',old.nick);
     if(!$('nickname').value && !player) $('nickname').value=old.nick;
   }
   write('migrated',1);
+  updatePrevious();
 }
 function loginError(text){
   $('loginError').textContent=text;
@@ -666,12 +685,16 @@ $('login').onsubmit=async e=>{
   }
   const id=nick.toLowerCase();
   $('loginError').hidden=true;
-  $('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=true;
+  $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=true;
   $('enter').textContent='Входим…';
   try {
     if(await oldKey===false) await restoreOldKey();
-    const key=getKey(id);
+    const importing=!$('previous').hidden && $('importBest').checked;
+    // Keep an old tab and the updated page on the same identity after a failed upload.
+    const carryKey=importing && !previousOwner && !pref('key.'+id) && pref('playerKey');
+    const key=carryKey || getKey(id);
     const remote=onlineGame ? (await request({action:'login',key,nick})).player : null;
+    if(carryKey) write('key.'+id,key);
     let local;
     try{local=JSON.parse(pref('score.'+id))}catch{}
     const best=local?.best;
@@ -679,15 +702,20 @@ $('login').onsubmit=async e=>{
       course.better(best.meters,best.treats,remote.meters,remote.treats));
     player={nick:remote?.nick||nick,id,key,pending};
     setBest((pending || !onlineGame ? best : remote) || {meters:0,treats:null,dog});
+    if(importing && previousMeters>record){
+      setBest({meters:previousMeters,treats:null,dog:previousDog});
+      player.pending=true;
+    }
     saveProfile(player);
+    if(importing) write('imported',previousMeters);
     write('lastNick',player.nick);
     switchProfile(false);
-    if (pending) syncBest(player);
+    if (player.pending) syncBest(player);
   } catch(err) {
     loginError(err.message==='409'?'Ник занят в другом браузере. Выбери другой.':
       err.message==='storage'?'Разреши сохранение данных в браузере для входа.':'Не удалось войти. Проверь связь и попробуй ещё раз.');
   } finally {
-    $('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
+    $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
     $('enter').textContent='Войти';
   }
 };
@@ -709,7 +737,10 @@ function syncBest(p) {
     try {
       while(p.pending) {
         const sent=p.best;
-        const data=await request({action:'submit',key:p.key,nick:p.nick,...sent});
+        const payload={action:'submit',key:p.key,nick:p.nick,...sent};
+        // A pre-profile finish had no bone count. Preserve that distinction.
+        if(sent.meters===course.finish*10 && sent.treats==null) delete payload.treats;
+        const data=await request(payload);
         if(sent!==p.best) continue;
         if(course.better(sent.meters,sent.treats,data.player.meters,data.player.treats)) throw Error('stale');
         if(player===p) setBest(data.player);
