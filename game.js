@@ -129,7 +129,7 @@ function flying() {
   return course.jetActive(run);
 }
 function magnetized() {
-  return run.magnetUntil>run.time+1e-8;
+  return course.magnetActive(run);
 }
 function updateBonus() {
   const active=mode==='run' && run.life>0;
@@ -145,7 +145,7 @@ function updateBonus() {
   $('noteIcon').hidden=!double;
   const value=active ? course.boneValue(run) : 1;
   $('treats').parentElement.classList.toggle('doubled',value>1);
-  $('treatMultiplier').hidden=!(active && (run.flipStart || (jet && value>1)));
+  $('treatMultiplier').hidden=!(active && value>1 && (run.flipStart || jet || magnet));
   $('treatMultiplier').textContent='×'+value;
   const count=active ? course.activeStreak(run) : 0;
   $('combo').hidden=!count;
@@ -206,6 +206,7 @@ function checkShield(previous) {
 function checkMagnet(previous) {
   if(previous<run.magnetX && run.travel>=run.magnetX) {
     if(air()<.66) return;
+    run.magnetPickup=true;
     run.magnetUntil=run.time+course.magnetSeconds;
     burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',16);
     melody([659,988,1319,988]);
@@ -289,7 +290,7 @@ function start() {
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),viewSpeed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
     hits:0,scroll:0,nextChime:0,finished:false,celebration:0,flipStart:0,landing:0,
-    flipStreak:0,jumpHit:false};
+    flipStreak:0,jumpHit:false,magnetPickup:false};
   beginLeg(0);
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
@@ -329,6 +330,8 @@ function jump() {
   }
   run.duck=0;
   run.jumpHit=false;
+  // Only the jump that caught the magnet is exempt from the usual reset.
+  run.magnetPickup=false;
   run.boostAt=run.flipStart=run.landing=0;
   run.jump = jumpPeriod;
   run.buffer = 0;

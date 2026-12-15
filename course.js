@@ -151,8 +151,10 @@ const course = (() => {
     }
     return {track,bonuses};
   }
-  function landedStreak({flipStart,flipStreak,jumpHit}) {
-    return flipStart && !jumpHit ? flipStreak+1 : 0;
+  function landedStreak({flipStart,flipStreak,jumpHit,magnetPickup}) {
+    if(jumpHit) return 0;
+    if(flipStart) return flipStreak+1;
+    return magnetPickup ? flipStreak : 0;
   }
   function activeStreak(run) {
     return run.flipStart ? landedStreak(run) : run.flipStreak;
@@ -160,9 +162,13 @@ const course = (() => {
   function jetActive({jetUntil,time}) {
     return jetUntil>time+1e-8;
   }
+  function magnetActive({magnetUntil,time}) {
+    return magnetUntil>time+1e-8;
+  }
   function boneValue(run) {
     const {flipStart,flipStreak=0,doubleUntil,time}=run;
-    const multiplier=flipStart ? 2+flipStreak : jetActive(run) ? 1+flipStreak : 1;
+    const automatic=jetActive(run) || magnetActive(run);
+    const multiplier=flipStart ? 2+flipStreak : automatic ? 1+flipStreak : 1;
     return Math.min(5,multiplier)*(time<doubleUntil ? 2 : 1);
   }
   function better(meters,treats,bestMeters,bestTreats) {
@@ -187,6 +193,6 @@ const course = (() => {
   }
   return {finish,sprint,length,legs,legAt,timeAt,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
     jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect,
-    boneValue,landedStreak,activeStreak,jetActive};
+    boneValue,landedStreak,activeStreak,jetActive,magnetActive};
 })();
 if(typeof module!=='undefined') module.exports=course;

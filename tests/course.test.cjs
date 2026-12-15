@@ -93,6 +93,41 @@ test('Jetpack keeps the displayed combo and its multiplier until touchdown',()=>
   }
 });
 
+test('Magnet pickup preserves the streak and pulled bones follow its live multiplier',()=>{
+  for(const streak of [0,1,2,3,4,8]){
+    const run={flipStart:0,flipStreak:streak,magnetPickup:true,time:2,magnetUntil:17,doubleUntil:0};
+    const value=Math.min(5,streak+1);
+    assert.equal(course.boneValue(run),value);
+    run.flipStreak=course.landedStreak(run);
+    assert.equal(run.flipStreak,streak);
+    assert.equal(course.boneValue(run),value);
+    run.magnetPickup=false;
+    run.doubleUntil=12;
+    assert.equal(course.boneValue(run),value*2);
+    run.flipStart=.5;
+    const boosted=Math.min(5,streak+2);
+    assert.equal(course.boneValue(run),boosted*2);
+    run.flipStreak=course.landedStreak(run);
+    run.flipStart=0;
+    assert.equal(course.boneValue(run),boosted*2);
+    run.time=12;
+    assert.equal(course.boneValue(run),boosted);
+    assert.equal(course.landedStreak(run),0);
+    run.time=17;
+    assert.equal(course.boneValue(run),1);
+    assert.equal(run.flipStreak,streak+1);
+  }
+});
+
+test('A flip catching a magnet counts once, and a hit still breaks the streak',()=>{
+  const run={flipStart:.5,flipStreak:2,magnetPickup:true};
+  assert.equal(course.landedStreak(run),3);
+  run.jumpHit=true;
+  assert.equal(course.landedStreak(run),0);
+  run.flipStart=0;
+  assert.equal(course.landedStreak(run),0);
+});
+
 test('A 30 fps player can score 3000 without flips on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
     const {track:items,bonuses}=generate(seed);
