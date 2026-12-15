@@ -128,15 +128,34 @@ function doubling() {
 function flying() {
   return run.jetUntil>run.time+1e-8;
 }
+function magnetized() {
+  return run.magnetUntil>run.time+1e-8;
+}
 function updateBonus() {
   const active=mode==='run' && run.life>0;
   const jet=active && flying(), double=active && doubling();
+  const magnet=active && magnetized();
+  $('magnetReward').hidden=!magnet;
+  if(magnet) $('magnetTimer').textContent=Math.ceil(run.magnetUntil-run.time-1e-8)+' с';
   $('reward').hidden=!jet && !double;
   $('jetIcon').hidden=!jet;
   $('noteIcon').hidden=!double;
   $('treats').parentElement.classList.toggle('doubled',double);
   if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
   if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
+}
+function checkMagnet(previous) {
+  if(previous<run.magnetX && run.travel>=run.magnetX) {
+    if(air()<.66) return;
+    run.magnetUntil=run.time+course.magnetSeconds;
+    burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',16);
+    melody([659,988,1319,988]);
+    message('Магнит! Косточки летят к тебе');
+    updateBonus();
+  } else if(!run.magnetWarned && run.travel<run.magnetX && run.magnetX-run.travel<1.6*run.speed) {
+    run.magnetWarned=true;
+    message('Поймай магнит в прыжке!',1.58);
+  }
 }
 function checkJet(previous) {
   if(previous<run.jetX && run.travel>=run.jetX) {
@@ -192,7 +211,8 @@ function start() {
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
-    hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,finished:false,celebration:0};
+    hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,
+    magnetUntil:0,magnetWarned:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
   setMode('run');
@@ -290,9 +310,8 @@ function collect(item,x,y) {
   item.used = true;
   run.treats+=doubling()?2:1;
   $('treats').textContent=run.treats;
-  // At jet speed many bones arrive together. Keep the dog visible and
-  // sound a single chime per group, while still counting every bone.
-  if(flying()) {
+  // Keep the dog visible during automatic collection and limit rapid chimes.
+  if(flying() || magnetized()) {
     if(run.time<run.nextChime) return;
     run.nextChime=run.time+.11;
     burst(x+size*.48,y+size*.18,'sparkle',2);
@@ -335,9 +354,11 @@ function tick(dt) {
   }
   const flightTime=Math.min(dt,Math.max(0,run.jetUntil-run.time));
   const jetSeconds=Math.ceil(run.jetUntil-run.time-1e-8);
+  const magnetSeconds=Math.ceil(run.magnetUntil-run.time-1e-8);
   const seconds=Math.ceil(run.doubleUntil-run.time);
   run.time+=dt;
   if(seconds>0 && Math.ceil(run.doubleUntil-run.time)!==seconds) updateBonus();
+  if(magnetSeconds>0 && Math.ceil(run.magnetUntil-run.time-1e-8)!==magnetSeconds) updateBonus();
   if(jetSeconds>0 && Math.ceil(run.jetUntil-run.time-1e-8)!==jetSeconds) {
     updateBonus();
     if(!flying()) burst(playerX,road,'dust',12);
@@ -354,6 +375,7 @@ function tick(dt) {
   run.scroll+=(run.travel-previous)*viewScale()/width;
   checkNote(previous);
   checkJet(previous);
+  checkMagnet(previous);
   run.step += dt*(2.15+run.speed*.8);
   const lastMeter = Math.floor(run.meters);
   run.meters = run.travel*10;
@@ -380,7 +402,7 @@ function tick(dt) {
       }
     } else {
       // Test in world units so phone orientation cannot change the score.
-      if (flying()) {
+      if (flying() || magnetized()) {
         if(item.x>previous && dx<=0) collect(item,playerX,road-air()*jumpHeight-size*.34);
       } else if (course.canCollect(dx/run.speed,item.y-air())) {
         collect(item,playerX+dx*viewScale(),road-item.y*jumpHeight-size*.34);
@@ -537,6 +559,20 @@ function jetFlame() {
   }
   ctx.restore();
 }
+function magnetField(x,y) {
+  ctx.save();
+  ctx.lineWidth=size*.026;
+  for(let i=0;i<2;i++) {
+    const phase=reduceMotion ? .55 : (run.time*1.6+i*.5)%1;
+    const radius=size*(.55+.28*(1-phase));
+    ctx.globalAlpha=Math.sin(phase*Math.PI)*.82;
+    ctx.strokeStyle=i ? '#20d4ff' : '#f1ffff';
+    ctx.beginPath();
+    ctx.ellipse(x,y,radius,radius*.79,0,0,Math.PI*2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
 function runner() {
   const duck=run.duck>0;
   const jet=flying();
@@ -575,9 +611,10 @@ function runner() {
 function viewScale(){
   return Math.min(stride,width*(.61/run.speed+.135));
 }
-function pickup(x,jet) {
-  const w=size*(jet ? .85 : 1.25);
-  if((jet?run.jetUntil:run.doubleUntil) || x>width+w || x<-w) return;
+function pickup(x,image) {
+  const bill=image===pictures.note;
+  const w=size*(bill ? 1.25 : .85);
+  if(x>width+w || x<-w) return;
   const wave=reduceMotion ? 0 : Math.sin(animationTime*5);
   const y=road-jumpHeight*1.04-size*.34+wave*w*.04;
   const glow=ctx.createRadialGradient(x,y,0,x,y,w*.88);
@@ -586,7 +623,7 @@ function pickup(x,jet) {
   glow.addColorStop(1,'#ffd43c00');
   ctx.fillStyle=glow;
   ctx.fillRect(x-w,y-w,2*w,2*w);
-  sprite(jet ? pictures.jetpack : pictures.note,x,y,w,jet ? w : w*.49,(jet ? .14 : -.13)+.075*wave);
+  sprite(image,x,y,w,bill ? w*.49 : w,(bill ? -.13 : .14)+.075*wave);
   star(x-w*.48,y-w*.28,w*.113);
   star(x+w*.43,y+w*.25,w*.092);
 }
@@ -645,17 +682,25 @@ function draw() {
   }
   const scale=viewScale();
   finishLine(playerX+(course.finish-run.travel)*scale);
-  pickup(playerX+(run.noteX-run.travel)*scale,false);
-  pickup(playerX+(run.jetX-run.travel)*scale,true);
+  if(!run.doubleUntil) pickup(playerX+(run.noteX-run.travel)*scale,pictures.note);
+  if(!run.jetUntil) pickup(playerX+(run.jetX-run.travel)*scale,pictures.jetpack);
+  if(!run.magnetUntil) pickup(playerX+(run.magnetX-run.travel)*scale,pictures.magnet);
+  const magnetic=magnetized();
+  const lift=air();
+  if(magnetic) magnetField(playerX,road-lift*jumpHeight-size*.34);
   for(const item of run.objects) {
     const x=playerX+(item.x-run.travel)*scale;
     const margin=Math.max(size,(item.span||0)*scale*.6);
     if (x>width+margin || x<-margin) continue;
     if (item.kind!=='treat') obstacleSprite(item,x,scale);
     else if (!item.used) {
-      const pull=flying()?clamp(1-(item.x-run.travel)/run.speed,0,1)**2:0;
-      const lift=item.y+pull*(air()-item.y);
-      treat(x,road-lift*jumpHeight-size*.34,Math.min(size*.30,scale*.128),item.x*3);
+      const ahead=(item.x-run.travel)/run.speed;
+      const attract=magnetic && ahead>=0 && ahead<run.magnetUntil-run.time;
+      const phase=attract ? clamp(1-ahead/.58,0,1) : 0;
+      const pull=flying() ? clamp(1-ahead,0,1)**2 : phase**2;
+      const arc=reduceMotion ? 0 : .18*Math.sin(Math.PI*phase);
+      const y=road-(item.y+pull*(lift-item.y)+arc)*jumpHeight-size*.34;
+      treat(x,y,Math.min(size*.30,scale*.128),item.x*3);
     }
   }
   runner();
@@ -737,7 +782,7 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg'].map(async filename=>{
+Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();

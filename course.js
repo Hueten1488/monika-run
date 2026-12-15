@@ -7,6 +7,7 @@ const course = (() => {
   const pace=x=>1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish);
   const doubleSeconds=30, totalTreats=600, doubleTreats=150;
   const jetSeconds=5, jetSpeed=4;
+  const magnetSeconds=15;
   // After 330 m speed is linear in position. Solve dx/dt = pace(x).
   const advance=(x,seconds)=>x+pace(x)*Math.expm1(slope*seconds)/slope;
   const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
@@ -75,13 +76,23 @@ const course = (() => {
     });
     const jetX=flights[Math.floor(rng()*flights.length)].x;
     const landing=advance(jetX,jetSeconds*jetSpeed);
+    // The magnet can combine with doubled bones, but flight already collects them.
+    const magnets=obstacles.filter(({x})=>{
+      if(x<70 || Math.abs(x-noteX)<3*pace(noteX)) return false;
+      const end=advance(x,magnetSeconds);
+      return end<finish-pace(finish) &&
+        (end<jetX-2*pace(jetX) || x>landing+2.6*pace(landing));
+    });
+    const magnetX=magnets[Math.floor(rng()*magnets.length)].x;
+    const magnetEnd=advance(magnetX,magnetSeconds);
     const track=obstacles.filter(({x})=>Math.abs(x-noteX)>1.1*pace(noteX) &&
       Math.abs(x-expiryX)>.54*pace(expiryX) &&
+      Math.abs(x-magnetX)>1.1*pace(magnetX) && Math.abs(x-magnetEnd)>.54*pace(magnetEnd) &&
       Math.abs(x-jetX)>1.1*pace(jetX) && Math.abs(x-landing)>1.4*pace(landing));
     const inside=item=>item.x>noteX && item.x<expiryX;
     distribute(track.filter(inside),doubleTreats);
     distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
-    return {track,noteX,jetX};
+    return {track,noteX,jetX,magnetX};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -103,6 +114,6 @@ const course = (() => {
   function canCollect(seconds,liftDifference) {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
-  return {finish,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
+  return {finish,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;

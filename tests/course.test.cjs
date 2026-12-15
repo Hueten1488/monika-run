@@ -150,3 +150,24 @@ test('Random five-second jet flights have clear landings and never overlap the b
   }
   assert.ok(locations.size>80 && before>0 && before<500);
 });
+
+test('A random magnet lasts 15 seconds, can double bones and never wastes flight time',()=>{
+  const locations=new Set();
+  assert.equal(course.magnetSeconds,15);
+  let overlaps=0;
+  for(let seed=1;seed<=500;seed++){
+    const {track,magnetX,noteX,jetX}=generate(seed);
+    locations.add(Math.floor(magnetX));
+    assert.ok(magnetX>=70);
+    assert.ok(track.every(item=>Math.abs(item.x-magnetX)>course.pace(magnetX)));
+    assert.ok(Math.abs(magnetX-noteX)>2.5*course.pace(noteX));
+    let end=magnetX,landing=jetX,expiry=noteX;
+    for(let i=0;i<15*120;i++) end+=course.pace(end)/120;
+    for(let i=0;i<5*120;i++) landing+=course.pace(landing)*4/120;
+    for(let i=0;i<30*120;i++) expiry+=course.pace(expiry)/120;
+    assert.ok(end<course.finish);
+    assert.ok(end<jetX || magnetX>landing);
+    if(end>noteX && magnetX<expiry) overlaps++;
+  }
+  assert.ok(locations.size>80 && overlaps>0 && overlaps<500);
+});
