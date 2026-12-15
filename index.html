@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="ru" data-build="850d13eafc4fac37" data-assets="3db9e00a79b5e07c">
+<html lang="ru" data-build="0fe4b2bed014d8d5" data-assets="92a5a479b039c05d">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
-  <link rel="icon" href="assets/treat.svg?v=3db9e00a79b5e07c">
-  <link rel="stylesheet" href="style.css?v=1cceb2920d49b800">
-  <script defer src="course.js?v=3bf5b223c3bb5995"></script>
+  <link rel="icon" href="assets/treat.svg?v=92a5a479b039c05d">
+  <link rel="stylesheet" href="style.css?v=492586b4065bf527">
+  <script defer src="course.js?v=4133eade7f3c299e"></script>
   <script defer src="gestures.js?v=95c9eb02db7f6c7f"></script>
-  <script defer src="game.js?v=f9a8d84a3a15f8c3"></script>
+  <script defer src="game.js?v=3e3cf2681757b62a"></script>
   <script defer src="updates.js?v=148db9e0d45c48ac"></script>
 </head>
 <body>
@@ -32,11 +32,11 @@
       <div id="lives" class="chip" role="img" aria-label="3 сердечка">
         <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
       </div>
-      <div class="chip"><img src="assets/treat.svg?v=3db9e00a79b5e07c" alt="Косточки"><span id="treats">0</span></div>
+      <div class="chip"><img src="assets/treat.svg?v=92a5a479b039c05d" alt="Косточки"><span id="treats">0</span></div>
       <div id="meters" class="chip">0 м</div>
     </div>
     <div class="tools">
-      <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg?v=3db9e00a79b5e07c" alt=""><span>Рекорды</span><b id="record" hidden>0 м</b></button>
+      <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg?v=92a5a479b039c05d" alt=""><span>Рекорды</span><b id="record" hidden>0 м</b></button>
       <button id="sound" class="round" aria-label="Выключить звук"><svg><use href="#volume"/></svg></button>
       <button id="help" class="round" aria-label="Как играть">?</button>
       <button id="stop" class="round" aria-label="Пауза" hidden><svg><use href="#pause"/></svg></button>
@@ -44,14 +44,14 @@
   </header>
   <div id="race" hidden>
     <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="2500" aria-valuenow="0"><div id="progress"></div></div>
-    <img src="assets/flag.svg?v=3db9e00a79b5e07c" alt="">2 500 м
+    <img src="assets/flag.svg?v=92a5a479b039c05d" alt="">2 500 м
     <div id="bonuses">
-      <div id="magnetReward" hidden><img src="assets/magnet.svg?v=3db9e00a79b5e07c" alt="Магнит"><span id="magnetTimer"></span></div>
-      <div id="reward" hidden><img id="jetIcon" src="assets/jetpack.svg?v=3db9e00a79b5e07c" alt="Джетпак" hidden><img id="noteIcon" src="assets/note.svg?v=3db9e00a79b5e07c" alt=""><span id="timer"></span></div>
+      <div id="magnetReward" hidden><img src="assets/magnet.svg?v=92a5a479b039c05d" alt="Магнит"><span id="magnetTimer"></span></div>
+      <div id="reward" hidden><img id="jetIcon" src="assets/jetpack.svg?v=92a5a479b039c05d" alt="Джетпак" hidden><img id="noteIcon" src="assets/note.svg?v=92a5a479b039c05d" alt=""><span id="timer"></span></div>
     </div>
   </div>
   <div id="home">
-    <h1><img src="assets/league.webp?v=3db9e00a79b5e07c" alt="Хвостатая лига"></h1>
+    <h1><img src="assets/league.webp?v=92a5a479b039c05d" alt="Хвостатая лига"></h1>
     <div id="resuming" class="chip" role="status" hidden>Входим…</div>
     <form id="login" autocomplete="off" hidden>
       <label for="nickname">Вход в лигу</label>
@@ -77,21 +77,22 @@
       <h2 id="heading"></h2>
       <div id="how">
         <p>Пробеги 2 500 м. У тебя три жизни без пополнения.</p>
-        <p><img src="assets/ball.svg?v=3db9e00a79b5e07c" alt=""><span>Касание или пробел — прыжок. Перепрыгивай мячи, барьеры и лужи.</span></p>
-        <p><img src="assets/stack.svg?v=3db9e00a79b5e07c" alt=""><span>Перед ящиками быстро нажми дважды, чтобы прыгнуть выше.</span></p>
-        <p><img src="assets/gate.svg?v=3db9e00a79b5e07c" alt=""><span>Перед воротами сделай свайп вниз или нажми ↓ для подката.</span></p>
-        <p><img src="assets/bee.svg?v=3db9e00a79b5e07c" alt=""><span>Под пчелой беги без прыжка.</span></p>
-        <p><img src="assets/magnet.svg?v=3db9e00a79b5e07c" alt=""><span>Поймай магнит в прыжке. Он 15 секунд притягивает все косточки на пути.</span></p>
-        <p><img src="assets/jetpack.svg?v=3db9e00a79b5e07c" alt=""><span>В прыжке поймай джетпак. Лети 5 секунд вчетверо быстрее. Косточки соберутся сами!</span></p>
-        <p><img src="assets/note.svg?v=3db9e00a79b5e07c" alt=""><span>Купюра 5 000 ₽ появляется в случайном месте. Поймай её в прыжке и удвой косточки на 30 секунд.</span></p>
+        <p><img src="assets/ball.svg?v=92a5a479b039c05d" alt=""><span>Касание или пробел — прыжок. Перепрыгивай мячи, барьеры и лужи.</span></p>
+        <p><img src="assets/stack.svg?v=92a5a479b039c05d" alt=""><span>Перед ящиками быстро нажми дважды, чтобы прыгнуть выше.</span></p>
+        <p><img src="assets/gate.svg?v=92a5a479b039c05d" alt=""><span>Перед воротами сделай свайп вниз или нажми ↓ для подката.</span></p>
+        <p><img src="assets/bee.svg?v=92a5a479b039c05d" alt=""><span>Под пчелой беги без прыжка.</span></p>
+        <p><img src="assets/shield.svg?v=92a5a479b039c05d" alt=""><span>Поймай щит в прыжке. Он спасёт от одного столкновения.</span></p>
+        <p><img src="assets/magnet.svg?v=92a5a479b039c05d" alt=""><span>Поймай магнит в прыжке. Он 15 секунд притягивает все косточки на пути.</span></p>
+        <p><img src="assets/jetpack.svg?v=92a5a479b039c05d" alt=""><span>В прыжке поймай джетпак. Лети 5 секунд вчетверо быстрее. Косточки соберутся сами!</span></p>
+        <p><img src="assets/note.svg?v=92a5a479b039c05d" alt=""><span>Купюра 5 000 ₽ появляется в случайном месте. Поймай её в прыжке и удвой косточки на 30 секунд.</span></p>
       </div>
       <div id="result">
         <div id="distance"></div>
         <p id="recap" hidden></p>
-        <div class="outcome"><img src="assets/treat.svg?v=3db9e00a79b5e07c" alt="Косточки"><span id="total"></span><img src="assets/cup.svg?v=3db9e00a79b5e07c" alt="Рекорд"><span id="high"></span></div>
+        <div class="outcome"><img src="assets/treat.svg?v=92a5a479b039c05d" alt="Косточки"><span id="total"></span><img src="assets/cup.svg?v=92a5a479b039c05d" alt="Рекорд"><span id="high"></span></div>
       </div>
       <p id="sync" role="status" hidden></p>
-      <button class="chip" id="openBoard" hidden><img src="assets/cup.svg?v=3db9e00a79b5e07c" alt="">Таблица рекордов</button>
+      <button class="chip" id="openBoard" hidden><img src="assets/cup.svg?v=92a5a479b039c05d" alt="">Таблица рекордов</button>
       <button class="action" id="go"></button>
       <button class="link" id="back">В меню</button>
     </section>
@@ -99,7 +100,7 @@
   <dialog id="board" aria-labelledby="boardTitle">
     <section>
       <button class="round" id="boardClose" aria-label="Закрыть рекорды"><svg><use href="#cross"/></svg></button>
-      <h2 id="boardTitle"><img src="assets/cup.svg?v=3db9e00a79b5e07c" alt="">Рекорды</h2>
+      <h2 id="boardTitle"><img src="assets/cup.svg?v=92a5a479b039c05d" alt="">Рекорды</h2>
       <p class="caption" id="rule">На финише побеждает тот, кто собрал больше косточек. До финиша важна дистанция.</p>
       <p class="caption" id="localBest"></p>
       <ol id="standings" aria-label="Общий зачёт"></ol>

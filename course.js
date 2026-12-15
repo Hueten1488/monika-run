@@ -85,14 +85,21 @@ const course = (() => {
     });
     const magnetX=magnets[Math.floor(rng()*magnets.length)].x;
     const magnetEnd=advance(magnetX,magnetSeconds);
+    // Replace a regular obstacle, outside the flight and other pickup prompts.
+    const shields=obstacles.filter(({x})=>x>=35 && x<=210 &&
+      intros.every(item=>Math.abs(x-item.x)>3*pace(x)) &&
+      Math.abs(x-noteX)>3*pace(noteX) && Math.abs(x-magnetX)>3*pace(magnetX) &&
+      (x<jetX-3*pace(jetX) || x>landing+3*pace(landing)));
+    const shieldX=shields[Math.floor(rng()*shields.length)].x;
     const track=obstacles.filter(({x})=>Math.abs(x-noteX)>1.1*pace(noteX) &&
+      Math.abs(x-shieldX)>1.1*pace(shieldX) &&
       Math.abs(x-expiryX)>.54*pace(expiryX) &&
       Math.abs(x-magnetX)>1.1*pace(magnetX) && Math.abs(x-magnetEnd)>.54*pace(magnetEnd) &&
       Math.abs(x-jetX)>1.1*pace(jetX) && Math.abs(x-landing)>1.4*pace(landing));
     const inside=item=>item.x>noteX && item.x<expiryX;
     distribute(track.filter(inside),doubleTreats);
     distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
-    return {track,noteX,jetX,magnetX};
+    return {track,noteX,jetX,magnetX,shieldX};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&

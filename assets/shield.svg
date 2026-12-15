@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="gold" x2=".28" y2="1">
+      <stop stop-color="#fff5a8"/><stop offset=".45" stop-color="#ffbf27"/>
+      <stop offset=".7" stop-color="#ff951e"/><stop offset="1" stop-color="#ffde53"/>
+    </linearGradient>
+    <linearGradient id="violet" x2=".4" y2="1">
+      <stop stop-color="#da97ff"/><stop offset=".5" stop-color="#8851ef"/><stop offset="1" stop-color="#461bb5"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#452046" stroke-linejoin="round">
+    <path d="M64 5Q38 22 10 22V54Q10 100 64 123Q118 100 118 54V22Q90 22 64 5Z" fill="url(#gold)" stroke-width="6"/>
+    <path d="M64 20Q44 32 23 34V54Q23 88 64 108Q105 88 105 54V34Q84 32 64 20Z" fill="url(#violet)" stroke-width="4"/>
+  </g>
+  <path d="M64 23Q44 35 26 36V54Q26 86 64 105Z" fill="#ffefff" opacity=".16"/>
+  <path d="M18 29Q39 29 62 14M18 39V54" stroke="#fffeda" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <g fill="#fffada" stroke="#63318a" stroke-width="2.5">
+    <ellipse cx="54" cy="47" rx="8" ry="11" transform="rotate(-12 54 47)"/>
+    <ellipse cx="74" cy="47" rx="8" ry="11" transform="rotate(12 74 47)"/>
+    <ellipse cx="38" cy="61" rx="7" ry="10" transform="rotate(-25 38 61)"/>
+    <ellipse cx="90" cy="61" rx="7" ry="10" transform="rotate(25 90 61)"/>
+    <path d="M46 74Q64 45 82 74C89 86 78 91 70 87Q64 84 58 87C50 91 39 86 46 74Z"/>
+  </g>
+</svg>

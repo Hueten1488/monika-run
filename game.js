@@ -144,6 +144,19 @@ function updateBonus() {
   if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
   if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
 }
+function checkShield(previous) {
+  if(previous<run.shieldX && run.travel>=run.shieldX) {
+    if(air()<.66) return;
+    run.shield='active';
+    burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',16);
+    melody([523,784,1047]);
+    message('Щит защитит от одного удара!');
+    hud();
+  } else if(!run.shieldWarned && run.travel<run.shieldX && run.shieldX-run.travel<1.6*run.speed) {
+    run.shieldWarned=true;
+    message('Поймай щит в прыжке!',1.58);
+  }
+}
 function checkMagnet(previous) {
   if(previous<run.magnetX && run.travel>=run.magnetX) {
     if(air()<.66) return;
@@ -197,7 +210,9 @@ function updateDistance() {
 function hud() {
   $('treats').textContent = run.treats;
   updateDistance();
-  $('lives').setAttribute('aria-label','Осталось сердечек — ' + run.life);
+  const protectedNow=run.shield==='active';
+  $('lives').classList.toggle('protected',protectedNow);
+  $('lives').setAttribute('aria-label','Осталось сердечек — ' + run.life + (protectedNow ? '. Щит активен.' : ''));
   [...$('lives').children].forEach((el,i) => el.classList.toggle('lost',i >= run.life));
 }
 function message(text, duration=1.35) {
@@ -212,7 +227,7 @@ function start() {
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
     hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,
-    magnetUntil:0,magnetWarned:false,finished:false,celebration:0};
+    magnetUntil:0,magnetWarned:false,shield:'available',shieldWarned:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
   setMode('run');
@@ -322,11 +337,21 @@ function collect(item,x,y) {
   tone(note,note*1.16,.145,.045);
 }
 function splash(item) {
+  // Consume the whole obstacle, including both halves of a double puddle.
   item.used = true;
+  run.hits++;
+  if(run.shield==='active') {
+    run.shield='spent';
+    burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',24);
+    tone(1160,450,.24,.06);
+    tone(880,330,.26,.04,.05);
+    if(run.hint<=0) message('Щит спас сердечко!',1);
+    hud();
+    return;
+  }
   run.life--;
   if(!run.life) gestures.reset();
   run.lastHit=item.kind;
-  run.hits++;
   run.hurt=.48;
   updateBonus();
   burst(playerX+size*.12,road,item.kind==='water'||item.kind==='double'?'water':'dust',21);
@@ -376,6 +401,7 @@ function tick(dt) {
   checkNote(previous);
   checkJet(previous);
   checkMagnet(previous);
+  checkShield(previous);
   run.step += dt*(2.15+run.speed*.8);
   const lastMeter = Math.floor(run.meters);
   run.meters = run.travel*10;
@@ -559,6 +585,30 @@ function jetFlame() {
   }
   ctx.restore();
 }
+function shieldBubble(x,y) {
+  const r=size*(.55+(reduceMotion ? 0 : .012*Math.sin(run.time*5)));
+  ctx.save();
+  ctx.translate(x,y);
+  const glow=ctx.createRadialGradient(0,0,r*.5,0,0,r);
+  glow.addColorStop(0,'#d7c6ff15');
+  glow.addColorStop(.82,'#a575ff70');
+  glow.addColorStop(1,'#ffeaffd9');
+  ctx.beginPath();
+  ctx.arc(0,0,r,0,Math.PI*2);
+  ctx.fillStyle=glow;
+  ctx.fill();
+  ctx.strokeStyle='#7d39de';
+  ctx.lineWidth=size*.034;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0,0,r*.88,3.8,4.52);
+  ctx.lineCap='round';
+  ctx.strokeStyle='#fff9df';
+  ctx.lineWidth=size*.045;
+  ctx.stroke();
+  star(.72*r,-.68*r,r*.18);
+  ctx.restore();
+}
 function magnetField(x,y) {
   ctx.save();
   ctx.lineWidth=size*.026;
@@ -685,6 +735,7 @@ function draw() {
   if(!run.doubleUntil) pickup(playerX+(run.noteX-run.travel)*scale,pictures.note);
   if(!run.jetUntil) pickup(playerX+(run.jetX-run.travel)*scale,pictures.jetpack);
   if(!run.magnetUntil) pickup(playerX+(run.magnetX-run.travel)*scale,pictures.magnet);
+  if(run.shield==='available') pickup(playerX+(run.shieldX-run.travel)*scale,pictures.shield);
   const magnetic=magnetized();
   const lift=air();
   if(magnetic) magnetField(playerX,road-lift*jumpHeight-size*.34);
@@ -703,6 +754,7 @@ function draw() {
       treat(x,y,Math.min(size*.30,scale*.128),item.x*3);
     }
   }
+  if(run.shield==='active') shieldBubble(playerX,road-lift*jumpHeight-size*.34);
   runner();
   for(const p of particles) {
     ctx.globalAlpha=p.life;
@@ -782,7 +834,7 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg'].map(async filename=>{
+Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg','shield.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();
