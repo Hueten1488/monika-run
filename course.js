@@ -151,6 +151,9 @@ const course = (() => {
     }
     return {track,bonuses};
   }
+  function boneValue({flipStart,doubleUntil,time}) {
+    return (flipStart ? 2 : 1)*(time<doubleUntil ? 2 : 1);
+  }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
       (treats??-1)>(bestTreats??-1));
@@ -172,6 +175,6 @@ const course = (() => {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
   return {finish,sprint,length,legs,legAt,timeAt,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
-    jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
+    jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect,boneValue};
 })();
 if(typeof module!=='undefined') module.exports=course;

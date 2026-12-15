@@ -34,7 +34,23 @@ test('A second tap adds height only after the kick and always lands on time',()=
   assert.equal(height(jumpPeriod-.3,.35),height(jumpPeriod-.3));
 });
 
-test('A 30 fps player can clear every hitbox and collect all 3000 bones on 200 courses',()=>{
+test('A backflip doubles each new bone independently of the banknote',()=>{
+  const run={time:1,doubleUntil:0,flipStart:0,jump:.6,boostAt:.18};
+  assert.equal(course.boneValue(run),1);
+  run.flipStart=run.jump;
+  assert.equal(course.boneValue(run),2);
+  run.doubleUntil=1.2;
+  assert.equal(course.boneValue(run),4);
+  run.time=run.doubleUntil;
+  assert.equal(course.boneValue(run),2);
+  run.doubleUntil=2;
+  run.flipStart=0;
+  assert.equal(course.boneValue(run),2);
+  run.time=2;
+  assert.equal(course.boneValue(run),1);
+});
+
+test('A 30 fps player can score 3000 without flips on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
     const {track:items,bonuses}=generate(seed);
     let index=0;
@@ -252,7 +268,7 @@ test('Four continuous speed ramps, resetting after every 2500 m',()=>{
   assert.ok(Math.abs(course.pace(1000)-4.064)<1e-8);
 });
 
-test('All four legs have six random bonuses, 750 possible bones and a clear sprint',()=>{
+test('All four legs have six random bonuses, 750 bones before flips and a clear sprint',()=>{
   for(let seed=1;seed<=500;seed++){
     const {track,bonuses}=generate(seed);
     assert.equal(bonuses.length,4);

@@ -181,6 +181,13 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 #bonuses #magnetReward{background:linear-gradient(#e0fcff,#65dcff);border-color:#17537c;color:#163965}
 #bonuses img{width:1.75em;transform:rotate(-9deg)}
 #stats .doubled{background:linear-gradient(#fff590,#ffb731);box-shadow:0 0 .7em #ffcd22,inset 0 -.16em #ee8b2b}
+#treatCounter{position:relative}
+#treatMultiplier{
+  position:absolute;right:-.26em;bottom:-.54em;transform:rotate(-8deg);
+  font-size:clamp(14px,.9em,21px);line-height:1;padding:.12em .36em .18em;
+  color:white;background:#d92256;border:2px solid var(--ink);border-radius:1em;
+  box-shadow:inset 0 2px #ff7792,0 1px var(--ink)
+}
 #message{top:22%;max-width:96vw;white-space:normal;text-align:center;width:max-content}
 #recap{font-size:.92em;margin:.4em auto;color:#90522b}
 #how img[src*="bee"]{height:2.4em}

@@ -143,7 +143,10 @@ function updateBonus() {
   $('reward').hidden=!jet && !double;
   $('jetIcon').hidden=!jet;
   $('noteIcon').hidden=!double;
-  $('treats').parentElement.classList.toggle('doubled',double);
+  const value=active ? course.boneValue(run) : 1;
+  $('treats').parentElement.classList.toggle('doubled',value>1);
+  $('treatMultiplier').hidden=!(active && run.flipStart);
+  $('treatMultiplier').textContent='×'+value;
   if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
   if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
 }
@@ -306,8 +309,9 @@ function jump() {
       run.boostAt=Math.max(course.secondTap,elapsed);
       tone(540,1250,.19,.05);
     } else if (run.boostAt && !run.flipStart && elapsed<=.48) {
-      // The third press changes only the pose, never the second jump's arc.
+      // Score from this press onward without changing the double jump's arc.
       run.flipStart=run.jump;
+      updateBonus();
       tone(880,1760,.16,.038,0,'triangle');
       tone(1320,2093,.18,.027,.075);
     } else if (run.jump < .095) run.buffer = .105;
@@ -334,6 +338,7 @@ function slide() {
   if(mode!=='run' || !run.life || run.finished || flying() || run.duck>.16) return;
   run.jump=run.buffer=run.boostAt=run.flipStart=run.landing=0;
   run.duck=course.slidePeriod;
+  updateBonus();
   burst(playerX,road,'dust',9);
   tone(360,125,.22,.05);
 }
@@ -365,6 +370,7 @@ function celebrate() {
   run.finished=true;
   run.celebration=.95;
   run.jump=run.flipStart=run.landing=0;
+  updateBonus();
   $('message').hidden=true;
   melody([523,659,784,1047,784,1047]);
   if (!reduceMotion) {
@@ -379,7 +385,8 @@ function burst(x,y,kind,count) {
 }
 function collect(item,x,y) {
   item.used = true;
-  run.treats+=doubling()?2:1;
+  const value=course.boneValue(run);
+  run.treats+=value;
   $('treats').textContent=run.treats;
   // Keep the dog visible during automatic collection and limit rapid chimes.
   if(flying() || magnetized()) {
@@ -387,7 +394,7 @@ function collect(item,x,y) {
     run.nextChime=run.time+.11;
     burst(x+size*.48,y+size*.18,'sparkle',2);
   } else {
-    burst(x,y,'sparkle',doubling()?10:6);
+    burst(x,y,'sparkle',value>1?10:6);
   }
   const note = [659,784,880,988,1175][(run.treats-1)%5];
   tone(note,note*1.16,.145,.045);
@@ -459,6 +466,7 @@ function tick(dt) {
   run.jump=Math.max(0,run.jump-dt);
   if(run.flipStart && !run.jump){
     run.flipStart=0;
+    updateBonus();
     run.landing=.13;
     if(!reduceMotion){
       for(const side of [-1,1]) burst(playerX+side*size*.29,road,'sparkle',4);
