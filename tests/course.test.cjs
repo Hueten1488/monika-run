@@ -130,3 +130,23 @@ test('Treats only improve a personal best at the finish',()=>{
   assert.equal(course.better(2500,500,2500,500),false);
   assert.equal(course.better(2500,499,2500,500),false);
 });
+
+test('Random five-second jet flights have clear landings and never overlap the banknote bonus',()=>{
+  const locations=new Set();
+  assert.equal(course.jetSeconds,5);
+  assert.equal(course.jetSpeed,4);
+  let before=0;
+  for(let seed=1;seed<=500;seed++){
+    const {track,noteX,jetX}=generate(seed);
+    locations.add(Math.floor(jetX));
+    let landing=jetX,expiry=noteX;
+    for(let i=0;i<5*120;i++) landing+=course.pace(landing)*4/120;
+    for(let i=0;i<30*120;i++) expiry+=course.pace(expiry)/120;
+    if(jetX<noteX) before++;
+    assert.ok(landing+2*course.pace(landing)<noteX || jetX>expiry+2*course.pace(expiry));
+    assert.ok(landing+2*course.pace(landing)<course.finish);
+    assert.ok(track.every(item=>Math.abs(item.x-jetX)>course.pace(jetX)));
+    assert.ok(track.every(item=>Math.abs(item.x-landing)>1.3*course.pace(landing)));
+  }
+  assert.ok(locations.size>80 && before>0 && before<500);
+});

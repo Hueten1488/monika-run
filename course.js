@@ -6,6 +6,9 @@ const course = (() => {
   const slope=.94/finish;
   const pace=x=>1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish);
   const doubleSeconds=30, totalTreats=600, doubleTreats=150;
+  const jetSeconds=5, jetSpeed=4;
+  // After 330 m speed is linear in position. Solve dx/dt = pace(x).
+  const advance=(x,seconds)=>x+pace(x)*Math.expm1(slope*seconds)/slope;
   const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
   function height(remaining,boostAt=0) {
     const elapsed=jumpPeriod-remaining;
@@ -61,15 +64,24 @@ const course = (() => {
     const choices=obstacles.filter(({x})=>x>=35 && x<=170 &&
       intros.every(item=>Math.abs(item.x-x)>1.8*pace(x)));
     const noteX=choices[Math.floor(rng()*choices.length)].x;
-    // After 330 m speed is linear in position. Solve dx/dt = pace(x) and
-    // keep the pickup and expiry clear of adjacent bone trails.
-    const expiryX=noteX+pace(noteX)*Math.expm1(slope*doubleSeconds)/slope;
+    const expiryX=advance(noteX,doubleSeconds);
+    // Fly only after the lessons, with time to react to the next pickup.
+    // Keep the entire flight outside the 150 doubled bones on every course.
+    const flights=obstacles.filter(({x})=>{
+      if(x<70) return false;
+      const end=advance(x,jetSeconds*jetSpeed);
+      const clear=end+2.6*pace(end);
+      return clear<finish && (clear<noteX || x>expiryX+2.6*pace(expiryX));
+    });
+    const jetX=flights[Math.floor(rng()*flights.length)].x;
+    const landing=advance(jetX,jetSeconds*jetSpeed);
     const track=obstacles.filter(({x})=>Math.abs(x-noteX)>1.1*pace(noteX) &&
-      Math.abs(x-expiryX)>.54*pace(expiryX));
+      Math.abs(x-expiryX)>.54*pace(expiryX) &&
+      Math.abs(x-jetX)>1.1*pace(jetX) && Math.abs(x-landing)>1.4*pace(landing));
     const inside=item=>item.x>noteX && item.x<expiryX;
     distribute(track.filter(inside),doubleTreats);
     distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
-    return {track,noteX};
+    return {track,noteX,jetX};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -91,6 +103,6 @@ const course = (() => {
   function canCollect(seconds,liftDifference) {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
-  return {finish,doubleSeconds,doubleTreats,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
+  return {finish,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;

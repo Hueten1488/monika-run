@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+ <defs>
+  <linearGradient id="red">
+   <stop stop-color="#f53320"/><stop offset=".35" stop-color="#ff8661"/><stop offset=".7" stop-color="#f33222"/><stop offset="1" stop-color="#aa163a"/>
+  </linearGradient>
+  <linearGradient id="metal">
+   <stop stop-color="#68bfeb"/><stop offset=".32" stop-color="#f6feff"/><stop offset="1" stop-color="#5690ce"/>
+  </linearGradient>
+  <linearGradient id="panel" x2="0" y2="1">
+   <stop stop-color="#30dfed"/><stop offset="1" stop-color="#3254d9"/>
+  </linearGradient>
+  <g id="tank">
+   <path d="M15 83Q5 104 31 124Q55 105 45 83" fill="#ffac04" stroke="#dc3911" stroke-width="5"/>
+   <path d="M24 89Q18 99 31 113Q43 99 37 89" fill="#fffada" stroke="none"/>
+   <path d="M21 71L11 91H50L41 71" fill="#58608b"/>
+   <rect x="9" y="12" width="43" height="68" rx="16" fill="url(#metal)"/>
+   <path d="M8 35Q8 14 29 4Q51 13 53 35Z" fill="url(#red)"/>
+   <path d="M19 24L26 16" stroke="#fff1d2" stroke-width="5"/>
+   <path d="M11 63H49V75Q49 81 43 81H17Q11 81 11 75Z" fill="url(#red)"/>
+  </g>
+ </defs>
+ <g stroke="#452341" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <rect x="36" y="20" width="56" height="58" rx="15" fill="#655891"/>
+  <use href="#tank"/><use href="#tank" x="67"/>
+  <rect x="34" y="29" width="60" height="60" rx="15" fill="url(#panel)"/>
+  <path d="M44 44Q44 38 51 38H69" stroke="#bcffff" fill="none" stroke-width="4"/>
+  <path d="M65 36L45 62H60L55 82L83 52H68L76 36Z" fill="#ffec34" stroke-width="4"/>
+ </g>
+</svg>

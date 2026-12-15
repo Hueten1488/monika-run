@@ -113,7 +113,7 @@ function setMode(next) {
       $('recap').hidden=next!=='end';
       $('recap').textContent=run.finished ? (run.hits===0?'Без единой ошибки!':'Дистанция пройдена!') :
         ({bee:'Под пчелой беги без прыжка.',double:'Обе лужи нужно перепрыгнуть за раз.',hurdle:'На вершине прыжка окажись над барьером.',water:'Прыгай в начале дуги из косточек.',
-          stack:'Перед ящиками быстро нажми дважды.',gate:'Зажми экран перед воротами и отпусти за ними.',
+          stack:'Перед ящиками быстро нажми дважды.',gate:'Перед воротами быстро проведи пальцем вниз.',
           ball:'Мяч катится навстречу. Прыгай по дуге косточек.'})[run.lastHit];
       $('total').textContent = run.treats;
       $('high').textContent=bestTreats==null ? record+' м' : boneCount(bestTreats);
@@ -125,11 +125,35 @@ function setMode(next) {
 function doubling() {
   return run.doubleUntil>run.time;
 }
+function flying() {
+  return run.jetUntil>run.time+1e-8;
+}
 function updateBonus() {
-  const active=mode==='run' && run.life>0 && doubling();
-  $('reward').hidden=!active;
-  $('treats').parentElement.classList.toggle('doubled',active);
-  if(active) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
+  const active=mode==='run' && run.life>0;
+  const jet=active && flying(), double=active && doubling();
+  $('reward').hidden=!jet && !double;
+  $('jetIcon').hidden=!jet;
+  $('noteIcon').hidden=!double;
+  $('treats').parentElement.classList.toggle('doubled',double);
+  if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
+  if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
+}
+function checkJet(previous) {
+  if(previous<run.jetX && run.travel>=run.jetX) {
+    if(air()<.66) return;
+    run.takeoff=air();
+    run.jetUntil=run.time+course.jetSeconds;
+    run.jump=run.buffer=run.duck=run.boostAt=0;
+    gestures.reset();
+    burst(playerX,road-jumpHeight*run.takeoff-size*.34,'sparkle',22);
+    tone(100,820,.54,.07,0,'triangle');
+    melody([392,587,784,1175]);
+    message('Джетпак! Скорость ×4',1.25);
+    updateBonus();
+  } else if(!run.jetWarned && run.travel<run.jetX && run.jetX-run.travel<1.6*run.speed) {
+    run.jetWarned=true;
+    message('Поймай джетпак в прыжке!',1.58);
+  }
 }
 function checkNote(previous) {
   if(previous<run.noteX && run.travel>=run.noteX) {
@@ -168,12 +192,12 @@ function start() {
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
-    hits:0,scroll:0,doubleUntil:0,warned:false,finished:false,celebration:0};
+    hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
   setMode('run');
   melody([523,659,784]);
-  message(matchMedia('(pointer:coarse)').matches ? 'Касание — прыжок, удержание — подкат' : 'Прыжок — пробел, подкат — ↓',2.45);
+  message(matchMedia('(pointer:coarse)').matches ? 'Касание — прыжок, свайп вниз — подкат' : 'Прыжок — пробел, подкат — ↓',2.45);
 }
 function end() {
   const meters=Math.floor(run.meters);
@@ -189,7 +213,7 @@ function end() {
   if (player.pending) syncBest(player);
 }
 function jump() {
-  if (mode !== 'run' || run.life === 0 || run.finished) return;
+  if (mode !== 'run' || run.life === 0 || run.finished || flying()) return;
   if (run.jump > 0) {
     const elapsed=jumpPeriod-run.jump;
     if (!run.boostAt && elapsed<.43) {
@@ -206,19 +230,19 @@ function jump() {
   tone(300,820,.2,.04,0,'triangle');
 }
 function air() {
+  if(flying()) {
+    const left=run.jetUntil-run.time;
+    const climb=Math.min(1,(course.jetSeconds-left)/.24);
+    const cruise=1.57+(reduceMotion?0:.055*Math.sin(run.time*8));
+    const lift=cruise+(run.takeoff-cruise)*(1-climb)**2;
+    return lift*Math.min(1,left/.26);
+  }
   return course.height(run.jump,run.boostAt);
 }
 function slide() {
-  if(mode!=='run' || !run.life || run.finished || run.duck>.16 || run.jump>.16) return;
+  if(mode!=='run' || !run.life || run.finished || flying() || run.duck>.16) return;
   run.jump=run.buffer=run.boostAt=0;
   run.duck=course.slidePeriod;
-  slideEffect();
-}
-function sliding() {
-  return run.duck>0 || (gestures.held && !run.jump);
-}
-function slideEffect() {
-  if(run.jump || run.finished || !run.life) return;
   burst(playerX,road,'dust',9);
   tone(360,125,.22,.05);
 }
@@ -242,7 +266,7 @@ function introduce(item,dx) {
   if (!item.introduction || dx<0 || dx>1.42*run.speed) return;
   item.introduction=false;
   message({bee:'Пчела! Беги без прыжка',hurdle:'Перепрыгни барьер!',double:'Две лужи — один прыжок!',
-    stack:'Ящики! Нажми дважды для прыжка',gate:'Ворота! Зажми экран для подката',
+    stack:'Ящики! Нажми дважды для прыжка',gate:'Ворота! Проведи пальцем вниз',
     ball:'Мяч! Прыгай по косточкам'}[item.kind],1.52);
 }
 function celebrate() {
@@ -265,10 +289,18 @@ function burst(x,y,kind,count) {
 function collect(item,x,y) {
   item.used = true;
   run.treats+=doubling()?2:1;
-  burst(x,y,'sparkle',doubling()?10:6);
+  $('treats').textContent=run.treats;
+  // At jet speed many bones arrive together. Keep the dog visible and
+  // sound a single chime per group, while still counting every bone.
+  if(flying()) {
+    if(run.time<run.nextChime) return;
+    run.nextChime=run.time+.11;
+    burst(x+size*.48,y+size*.18,'sparkle',2);
+  } else {
+    burst(x,y,'sparkle',doubling()?10:6);
+  }
   const note = [659,784,880,988,1175][(run.treats-1)%5];
   tone(note,note*1.16,.145,.045);
-  hud();
 }
 function splash(item) {
   item.used = true;
@@ -301,9 +333,15 @@ function tick(dt) {
     if (!run.hurt) end();
     return;
   }
+  const flightTime=Math.min(dt,Math.max(0,run.jetUntil-run.time));
+  const jetSeconds=Math.ceil(run.jetUntil-run.time-1e-8);
   const seconds=Math.ceil(run.doubleUntil-run.time);
   run.time+=dt;
   if(seconds>0 && Math.ceil(run.doubleUntil-run.time)!==seconds) updateBonus();
+  if(jetSeconds>0 && Math.ceil(run.jetUntil-run.time-1e-8)!==jetSeconds) {
+    updateBonus();
+    if(!flying()) burst(playerX,road,'dust',12);
+  }
   run.hint-=dt;
   if (run.hint<=0) $('message').hidden=true;
   run.jump=Math.max(0,run.jump-dt);
@@ -312,9 +350,10 @@ function tick(dt) {
   if (run.buffer>0 && !run.jump) jump();
   const previous=run.travel;
   run.speed=course.pace(previous);
-  run.travel=Math.min(course.finish,run.travel+run.speed*dt);
+  run.travel=Math.min(course.finish,run.travel+run.speed*(dt+flightTime*(course.jetSpeed-1)));
   run.scroll+=(run.travel-previous)*viewScale()/width;
   checkNote(previous);
+  checkJet(previous);
   run.step += dt*(2.15+run.speed*.8);
   const lastMeter = Math.floor(run.meters);
   run.meters = run.travel*10;
@@ -324,7 +363,7 @@ function tick(dt) {
       celebrate();
       return;
     }
-    if (Math.floor(run.meters)%500===0 && run.hint<=0) {
+    if (Math.floor(run.meters)%500===0 && run.hint<=0 && !flying()) {
       message(run.meters>=2000?'Финишная прямая!':Math.floor(run.meters)+' м! Браво, '+dogs[dog]+'!');
       melody([784,988,1175]);
     }
@@ -335,13 +374,15 @@ function tick(dt) {
     const dx=item.x-run.travel;
     if (item.kind!=='treat') {
       introduce(item,dx);
-      if (!run.hurt && course.hit(item,run.travel,air(),sliding())) {
+      if (!flying() && !run.hurt && course.hit(item,run.travel,air(),run.duck>0)) {
         splash(item);
         if (!run.life) break;
       }
     } else {
       // Test in world units so phone orientation cannot change the score.
-      if (course.canCollect(dx/run.speed,item.y-air())) {
+      if (flying()) {
+        if(item.x>previous && dx<=0) collect(item,playerX,road-air()*jumpHeight-size*.34);
+      } else if (course.canCollect(dx/run.speed,item.y-air())) {
         collect(item,playerX+dx*viewScale(),road-item.y*jumpHeight-size*.34);
       }
     }
@@ -469,11 +510,39 @@ function title() {
   sprite(pictures[dog],x,y+wave*unit*.013,unit,unit*2/3,-.055+wave*.018);
   for(let i=-1;i<=1;i++) treat(cx+i*bone*1.27,y+(i*i*.85-.48)*bone-Math.max(0,height-width)*.07,bone,i+1);
 }
+function jetFlame() {
+  const wave=reduceMotion?0:Math.sin(run.time*43);
+  ctx.save();
+  ctx.translate(-size*.29,size*.005);
+  ctx.scale(size,size);
+  const glow=ctx.createRadialGradient(-.2,0,0,-.2,0,.4);
+  glow.addColorStop(0,'#ffb319ca');
+  glow.addColorStop(1,'#ff4a0000');
+  ctx.fillStyle=glow;
+  ctx.fillRect(-.65,-.4,.85,.8);
+  for(const [scale,color] of [[1,'#de3211'],[.87,'#ff8612'],[.65,'#ffe536'],[.39,'#fffce2']]) {
+    ctx.save();
+    ctx.scale(scale*(1+wave*.07),scale);
+    ctx.beginPath();
+    ctx.moveTo(.04,0);
+    ctx.quadraticCurveTo(-.04,-.23,-.43,-.14+wave*.03);
+    ctx.lineTo(-.32,-.082);
+    ctx.lineTo(-.63,.036*wave);
+    ctx.lineTo(-.34,.064);
+    ctx.lineTo(-.49,.147+wave*.023);
+    ctx.quadraticCurveTo(-.08,.22,.04,0);
+    ctx.fillStyle=color;
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
 function runner() {
-  const duck=sliding();
+  const duck=run.duck>0;
+  const jet=flying();
   const t = air();
   const lift = t*jumpHeight;
-  const frame = run.finished || duck ? 2 : run.jump ? 0 : Math.floor(run.step*6)%6;
+  const frame = run.finished || duck ? 2 : run.jump || jet ? 0 : Math.floor(run.step*6)%6;
   const sheet = dog==='monika' ? pictures.run : pictures.pugRun;
   const fw = sheet.width/3, fh = sheet.height/2;
   const base = road - lift - [20,1,0,4,0,9][frame]*size/fw;
@@ -490,6 +559,10 @@ function runner() {
     ctx.scale(1,.8);
     ctx.translate(0,-size*.34);
   } else ctx.translate(playerX,base-size*.34);
+  if(jet) {
+    ctx.rotate(-.08+(reduceMotion?0:.03*Math.sin(run.time*8)));
+    jetFlame();
+  }
   if (run.jump) ctx.rotate(.35*(.5-run.jump/jumpPeriod));
   // The pug's last pose extends slightly left of its grid cell.
   const split = dog==='olympus' && frame>=4;
@@ -502,9 +575,9 @@ function runner() {
 function viewScale(){
   return Math.min(stride,width*(.61/run.speed+.135));
 }
-function banknote(x) {
-  const w=size*1.25;
-  if(run.doubleUntil || x>width+w || x<-w) return;
+function pickup(x,jet) {
+  const w=size*(jet ? .85 : 1.25);
+  if((jet?run.jetUntil:run.doubleUntil) || x>width+w || x<-w) return;
   const wave=reduceMotion ? 0 : Math.sin(animationTime*5);
   const y=road-jumpHeight*1.04-size*.34+wave*w*.04;
   const glow=ctx.createRadialGradient(x,y,0,x,y,w*.88);
@@ -513,7 +586,7 @@ function banknote(x) {
   glow.addColorStop(1,'#ffd43c00');
   ctx.fillStyle=glow;
   ctx.fillRect(x-w,y-w,2*w,2*w);
-  sprite(pictures.note,x,y,w,w*.49,-.13+.075*wave);
+  sprite(jet ? pictures.jetpack : pictures.note,x,y,w,jet ? w : w*.49,(jet ? .14 : -.13)+.075*wave);
   star(x-w*.48,y-w*.28,w*.113);
   star(x+w*.43,y+w*.25,w*.092);
 }
@@ -572,13 +645,18 @@ function draw() {
   }
   const scale=viewScale();
   finishLine(playerX+(course.finish-run.travel)*scale);
-  banknote(playerX+(run.noteX-run.travel)*scale);
+  pickup(playerX+(run.noteX-run.travel)*scale,false);
+  pickup(playerX+(run.jetX-run.travel)*scale,true);
   for(const item of run.objects) {
     const x=playerX+(item.x-run.travel)*scale;
     const margin=Math.max(size,(item.span||0)*scale*.6);
     if (x>width+margin || x<-margin) continue;
     if (item.kind!=='treat') obstacleSprite(item,x,scale);
-    else if (!item.used) treat(x,road-item.y*jumpHeight-size*.34,Math.min(size*.30,scale*.128),item.x*3);
+    else if (!item.used) {
+      const pull=flying()?clamp(1-(item.x-run.travel)/run.speed,0,1)**2:0;
+      const lift=item.y+pull*(air()-item.y);
+      treat(x,road-lift*jumpHeight-size*.34,Math.min(size*.30,scale*.128),item.x*3);
+    }
   }
   runner();
   for(const p of particles) {
@@ -634,14 +712,14 @@ $('sound').onclick=()=>{
   tone(660,970,.19);
   $('sound').blur();
 };
-const gestures=bindGestures(canvas,()=>mode==='run' && run.life>0 && !run.finished,jump,slideEffect);
+const gestures=bindGestures(canvas,()=>mode==='run' && run.life>0 && !run.finished && !flying(),jump,slide);
 window.addEventListener('keydown',e=>{
   if ($('board').open || e.target.tagName==='INPUT') return;
   if (mode==='home' && (!player || signingIn)) return;
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
   if(mode==='run' && ['ArrowDown','KeyS'].includes(e.code)){
     e.preventDefault();
-    slide();
+    if(run.jump<=.16) slide();
   } else if (e.code==='Escape' || e.code==='KeyP') {
     if (mode==='run') pause();
     else if (mode!=='home') closeDialog();
@@ -659,7 +737,7 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg'].map(async filename=>{
+Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();
