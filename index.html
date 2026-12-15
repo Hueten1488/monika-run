@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="ru" data-build="be806e9fc63bdb41" data-assets="0460dde31902ff1f">
+<html lang="ru" data-build="adb58d46ee2f022c" data-assets="6c2e82ec6a019f18">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
-  <link rel="icon" href="assets/treat.svg?v=0460dde31902ff1f">
-  <link rel="stylesheet" href="style.css?v=59f971bbfeeffe95">
-  <script defer src="course.js?v=9023a6362066979e"></script>
-  <script defer src="game.js?v=cd07350954f96ce0"></script>
+  <link rel="icon" href="assets/treat.svg?v=6c2e82ec6a019f18">
+  <link rel="stylesheet" href="style.css?v=f81c2161eaf00b3b">
+  <script defer src="course.js?v=f49dbf397d2e9abb"></script>
+  <script defer src="game.js?v=237de3b28ee11faf"></script>
   <script defer src="updates.js?v=148db9e0d45c48ac"></script>
 </head>
 <body>
@@ -20,7 +20,7 @@
   <symbol id="heart" viewBox="0 0 36 34"><path fill="currentColor" stroke="#9c392e" stroke-width="2.4" d="M18 31C16 31 2 21 2 12C2 1 14 0 18 8C22 0 34 1 34 12C34 21 20 31 18 31Z"/><path d="M7 12Q7 9 10 8" class="line" style="stroke:#fff4db"/></symbol>
 </svg>
 <main id="app" data-mode="home">
-  <canvas id="park" aria-label="Дорожка в парке. Перепрыгивай лужи и барьеры. Под пчёлами беги по земле."></canvas>
+  <canvas id="park" aria-label="Дорожка в парке. Прыжок — касание или пробел. Два нажатия — высокий прыжок. Подкат — кнопка или стрелка вниз."></canvas>
   <header>
     <button id="profile" class="chip" aria-label="Сменить игрока" hidden>
       <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="5"/><path d="M2 21c0-11 20-11 20 0Z"/></svg>
@@ -31,11 +31,11 @@
       <div id="lives" class="chip" role="img" aria-label="3 сердечка">
         <svg><use href="#heart"/></svg><svg><use href="#heart"/></svg><svg><use href="#heart"/></svg>
       </div>
-      <div class="chip"><img src="assets/treat.svg?v=0460dde31902ff1f" alt="Косточки"><span id="treats">0</span></div>
+      <div class="chip"><img src="assets/treat.svg?v=6c2e82ec6a019f18" alt="Косточки"><span id="treats">0</span></div>
       <div id="meters" class="chip">0 м</div>
     </div>
     <div class="tools">
-      <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg?v=0460dde31902ff1f" alt=""><span>Рекорды</span><b id="record" hidden>0 м</b></button>
+      <button id="best" class="chip" aria-label="Таблица рекордов"><img src="assets/cup.svg?v=6c2e82ec6a019f18" alt=""><span>Рекорды</span><b id="record" hidden>0 м</b></button>
       <button id="sound" class="round" aria-label="Выключить звук"><svg><use href="#volume"/></svg></button>
       <button id="help" class="round" aria-label="Как играть">?</button>
       <button id="stop" class="round" aria-label="Пауза" hidden><svg><use href="#pause"/></svg></button>
@@ -43,11 +43,14 @@
   </header>
   <div id="race" hidden>
     <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="2500" aria-valuenow="0"><div id="progress"></div></div>
-    <img src="assets/flag.svg?v=0460dde31902ff1f" alt="">2 500 м
+    <img src="assets/flag.svg?v=6c2e82ec6a019f18" alt="">2 500 м
   </div>
-  <div id="reward" hidden></div>
+  <button id="slide" aria-label="Подкат" aria-keyshortcuts="ArrowDown S" hidden>
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 3Q8 2 9 2h6q1 0 1 1v8h5q2 0 1 1.5l-9 9q-1 1-2 0l-9-9Q1 11 3 11h5Z"/></svg>Подкат
+  </button>
+  <div id="reward" hidden><img src="assets/note.svg?v=6c2e82ec6a019f18" alt=""><span id="timer"></span></div>
   <div id="home">
-    <h1><img src="assets/league.webp?v=0460dde31902ff1f" alt="Хвостатая лига"></h1>
+    <h1><img src="assets/league.webp?v=6c2e82ec6a019f18" alt="Хвостатая лига"></h1>
     <div id="resuming" class="chip" role="status" hidden>Входим…</div>
     <form id="login" autocomplete="off" hidden>
       <label for="nickname">Вход в лигу</label>
@@ -72,18 +75,20 @@
       <button class="round" id="close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
       <h2 id="heading"></h2>
       <div id="how">
-        <p>Цель — пробежать 2 500 м. Касание экрана или пробел — прыжок.</p>
-        <p><img src="assets/puddle.svg?v=0460dde31902ff1f" alt="">Лужи и барьеры перепрыгивай. Две лужи подряд — одним прыжком.</p>
-        <p><img src="assets/bee.svg?v=0460dde31902ff1f" alt="">Под пчелой беги по земле. Косточки покажут путь.</p>
-        <p><img src="assets/treat.svg?v=0460dde31902ff1f" alt="">После ошибки собери 30 косточек и верни сердечко. Бонус действует один раз.</p>
+        <p>Пробеги 2 500 м. У тебя три жизни без пополнения.</p>
+        <p><img src="assets/ball.svg?v=6c2e82ec6a019f18" alt=""><span>Касание или пробел — прыжок. Перепрыгивай мячи, барьеры и лужи.</span></p>
+        <p><img src="assets/stack.svg?v=6c2e82ec6a019f18" alt=""><span>Перед ящиками быстро нажми дважды, чтобы прыгнуть выше.</span></p>
+        <p><img src="assets/gate.svg?v=6c2e82ec6a019f18" alt=""><span>Перед воротами нажми «Подкат» или стрелку вниз.</span></p>
+        <p><img src="assets/bee.svg?v=6c2e82ec6a019f18" alt=""><span>Под пчелой беги без прыжка.</span></p>
+        <p><img src="assets/note.svg?v=6c2e82ec6a019f18" alt=""><span>Поймай 5 000 ₽ в прыжке на 800-м метре. Следующие 30 секунд каждая косточка идёт за две.</span></p>
       </div>
       <div id="result">
         <div id="distance"></div>
         <p id="recap" hidden></p>
-        <div class="outcome"><img src="assets/treat.svg?v=0460dde31902ff1f" alt="Косточки"><span id="total"></span><img src="assets/cup.svg?v=0460dde31902ff1f" alt="Рекорд"><span id="high"></span></div>
+        <div class="outcome"><img src="assets/treat.svg?v=6c2e82ec6a019f18" alt="Косточки"><span id="total"></span><img src="assets/cup.svg?v=6c2e82ec6a019f18" alt="Рекорд"><span id="high"></span></div>
       </div>
       <p id="sync" role="status" hidden></p>
-      <button class="chip" id="openBoard" hidden><img src="assets/cup.svg?v=0460dde31902ff1f" alt="">Таблица рекордов</button>
+      <button class="chip" id="openBoard" hidden><img src="assets/cup.svg?v=6c2e82ec6a019f18" alt="">Таблица рекордов</button>
       <button class="action" id="go"></button>
       <button class="link" id="back">В меню</button>
     </section>
@@ -91,7 +96,7 @@
   <dialog id="board" aria-labelledby="boardTitle">
     <section>
       <button class="round" id="boardClose" aria-label="Закрыть рекорды"><svg><use href="#cross"/></svg></button>
-      <h2 id="boardTitle"><img src="assets/cup.svg?v=0460dde31902ff1f" alt="">Рекорды</h2>
+      <h2 id="boardTitle"><img src="assets/cup.svg?v=6c2e82ec6a019f18" alt="">Рекорды</h2>
       <p class="caption" id="rule">На финише побеждает тот, кто собрал больше косточек. До финиша важна дистанция.</p>
       <p class="caption" id="localBest"></p>
       <ol id="standings" aria-label="Общий зачёт"></ol>

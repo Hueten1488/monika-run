@@ -25,7 +25,7 @@ if(process.argv.includes('--check')) process.exit(0);
 
 // The portable copy contains no network update requests or external dependencies.
 const uri = name => 'data:'+types[name.split('.').pop()]+';base64,'+readFileSync('assets/'+name).toString('base64');
-const images = ['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','bee.svg','hurdle.svg','flag.svg'];
+const images = ['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','bee.svg','hurdle.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg'];
 const inline = source => source.replace(assetURL, (_, name) => uri(name));
 const styles = inline(css.replace(/background:url\(assets\/park\.webp\?v=\w+\) center\/cover/,'background:#91e6f4'));
 const script = 'window.embeddedAssets='+JSON.stringify(Object.fromEntries(images.map(name=>[name,uri(name)])))+';\n'+read('course.js')+';\n'+read('game.js');

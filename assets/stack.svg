@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="174" viewBox="0 0 100 174">
+ <defs>
+  <linearGradient id="oak" x2=".15" y2="1"><stop stop-color="#ffdc72"/><stop offset=".6" stop-color="#fc963d"/><stop offset="1" stop-color="#d06721"/></linearGradient>
+  <linearGradient id="edge" x2="0" y2="1"><stop stop-color="#ff8961"/><stop offset=".55" stop-color="#eb4234"/><stop offset="1" stop-color="#ae301e"/></linearGradient>
+  <g id="box" stroke="#693017" stroke-linejoin="round" stroke-width="4">
+   <rect x="4" y="3" width="92" height="83" rx="8" fill="url(#oak)"/>
+   <path d="M34 10v66M65 10v66" stroke="#b95224" stroke-width="3"/>
+   <path d="M24 12v60M60 18v48M82 34v25" stroke="#ffdb7c" opacity=".8"/>
+   <path fill="url(#edge)" d="M6 3h88q3 0 3 4v9H3V7q0-4 3-4ZM3 73h94v9q0 4-4 4H7q-4 0-4-4Z"/>
+   <path d="M10 7h79M9 76h81" stroke="#ffb18a" stroke-width="2.7"/>
+   <path d="M12 10h1m74 0h1M12 80h1m74 0h1" stroke-linecap="round" stroke-width="5"/>
+   <path d="M20 50 50 22l30 28-11 12-19-17-19 17Z" fill="#ffffdd" stroke="#922923" stroke-width="5"/>
+  </g>
+ </defs>
+ <use href="#box" transform="translate(2 0) scale(.96 1)"/>
+ <use href="#box" y="86"/>
+</svg>

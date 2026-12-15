@@ -1,67 +1,92 @@
 'use strict';
 
-// Distances are in 10 m units. Timing windows never depend on the aspect ratio.
+// World units are 10 m. Obstacle widths and jump windows are measured in seconds.
 const course = (() => {
-  const finish = 250, recovery = 30, jumpPeriod = .83;
-  const pace = x => .96 + .46*Math.min(1,x/33) + .43*Math.min(1,x/finish);
-  const height = remaining => {
-    const u = remaining/jumpPeriod;
-    return 4*u*(1-u);
-  };
-  function obstacle(x, previous, rng=Math.random) {
-    const speed = pace(x), level = Math.min(1,x/135);
-    const roll = rng();
-    // Introduce each new shape on its own before mixing it into a sequence.
-    let kind = 'water';
-    if (x>=10) {
-      if (previous<10) kind = 'hurdle';
-      else if (x>=25 && previous<25) kind = 'bee';
-      else if (x>=40 && previous<40) kind = 'double';
-      else if (x>=25 && roll<.18) kind = 'bee';
-      else if (x>=40 && roll>.72) kind = 'double';
-      else if (roll>.37) kind = 'hurdle';
-    }
-    const introduction = (previous<10 && x>=10) || (previous<25 && x>=25) || (previous<40 && x>=40);
-    let span, clearance;
-    if (kind==='bee') {
-      span=.25; clearance=.34;
-    } else if (kind==='hurdle') {
-      span=.18+.045*level;
-      clearance=.44+.24*level+.025*rng();
-    } else if (kind==='double') {
-      span=.445+.11*level+.03*rng(); clearance=.115;
-    } else {
-      span=.26+.19*level+.085*rng(); clearance=.115;
-    }
-    const gap = x<10 ? 1.77+rng()*.43 :
-      introduction ? 1.64 : .954+.54*(1-level)**2 + (rng()<.34 ? .38 : 0)+rng()*.23;
-    return {kind,x,span:span*speed,clearance,next:x+gap*speed,introduction};
+  const finish=250, jumpPeriod=.82, slidePeriod=.66, secondTap=.18;
+  const slope=.94/finish;
+  const pace=x=>1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish);
+  const noteX=80, doubleSeconds=30, totalTreats=600, doubleTreats=150;
+  // After 330 m speed is linear in position. Solve dx/dt = pace(x) to
+  // leave a short empty stretch at expiry, independent of frame rate.
+  const expiryX=noteX+pace(noteX)*Math.expm1(slope*doubleSeconds)/slope;
+  const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
+  function height(remaining,boostAt=0) {
+    const elapsed=jumpPeriod-remaining;
+    const kick=boostAt ? .665*parabola((elapsed-boostAt)/(jumpPeriod-boostAt)) : 0;
+    return parabola(elapsed/jumpPeriod)+kick;
   }
-  // Every layout offers the same number of treats, including the three at the start.
-  const totalTreats = 600;
+  // Give each control its own stretch of road before combining them.
+  const lessons=[[8,'hurdle'],[14,'bee'],[21,'stack'],[33,'gate'],[48,'ball'],[62,'double']];
+  function obstacle(x,previous,rng=Math.random,recent=[]) {
+    const speed=pace(x), level=Math.min(1,x/210);
+    const lesson=lessons.find(([at])=>previous<at && x>=at);
+    const last=recent[recent.length-1]?.kind;
+    const pool=['water',...lessons.filter(([at])=>x>=at).map(([,name])=>name)];
+    if(pool.length>1 && last && (last==='stack' || last==='gate' || recent[recent.length-2]?.kind===last)) {
+      pool.splice(pool.indexOf(last),1);
+    }
+    const kind=lesson?.[1] || pool[Math.floor(rng()*pool.length)];
+    // Reserve room on either side of the first encounter.
+    const intro=!!lesson;
+    const teaching=lessons.some(([at])=>at>x && at-x<2*speed);
+    const gap=x<8 ? 1.64+.29*rng() : intro || teaching ? 1.63 :
+      .91+.52*(1-level)**2+(rng()<.23 ? .28 : 0)+rng()*.16;
+    const shapes={
+      water:[.32+.25*level+.04*rng(),.115],
+      double:[.46+.15*level+.018*rng(),.115],
+      hurdle:[.19+.062*level,.50+.268*level],
+      stack:[.154+.036*level,1.19+.115*level],
+      gate:[.22+.092*level,0],
+      ball:[.22+.06*level,.51+.16*level],
+      bee:[.27+.11*level,.27]
+    };
+    const [duration,clearance]=shapes[kind];
+    return {kind,x,span:duration*speed,clearance,next:x+gap*speed,introduction:intro};
+  }
+  function distribute(items,count) {
+    const each=count/items.length;
+    items.forEach((item,i)=>{
+      item.count=Math.round((i+1)*each)-Math.round(i*each);
+    });
+  }
   function layout(rng=Math.random) {
     const track=[];
     let previous=0;
     for(let x=2.35; x<finish-1.6;) {
-      const item=obstacle(x,previous,rng);
-      track.push(item);
+      const item=obstacle(x,previous,rng,track);
+      if(Math.abs(x-noteX)>1.1*pace(noteX) && Math.abs(x-expiryX)>.54*pace(expiryX)) {
+        track.push(item);
+      }
       previous=x;
       x=item.next;
     }
-    const perObstacle=(totalTreats-3)/track.length;
-    track.forEach((item,i)=>{
-      item.count=Math.round((i+1)*perObstacle)-Math.round(i*perObstacle);
-    });
+    // Exactly 600 bones per course, 150 inside the optional double window.
+    const before=185;
+    distribute(track.filter(item=>item.x<noteX),before-3);
+    distribute(track.filter(item=>item.x>noteX && item.x<expiryX),doubleTreats);
+    distribute(track.filter(item=>item.x>expiryX),totalTreats-before-doubleTreats);
     return track;
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
       (treats??-1)>(bestTreats??-1));
   }
-  function hit(item,travel,lift) {
-    if (Math.abs(item.x-travel)>item.span/2) return false;
+  function hit(item,travel,lift,sliding=false) {
+    if(Math.abs(item.x-travel)>item.span/2) return false;
+    if(item.kind==='gate') return !sliding || lift>0;
     return item.kind==='bee' ? lift>item.clearance : lift<item.clearance;
   }
-  return {finish,recovery,jumpPeriod,pace,height,obstacle,hit,totalTreats,layout,better};
+  // The bone trail traces the same parabola used by the running dog.
+  function trail(item,i) {
+    const high=item.kind==='stack';
+    const elapsed=jumpPeriod*(.095+.81*i/(item.count-1));
+    const dx=(elapsed-(high ? .45 : jumpPeriod/2))*pace(item.x);
+    const y=item.kind==='gate' || item.kind==='bee' ? 0 : height(jumpPeriod-elapsed,high?secondTap:0);
+    return {x:item.x+dx,y};
+  }
+  function canCollect(seconds,liftDifference) {
+    return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
+  }
+  return {finish,noteX,doubleSeconds,doubleTreats,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;

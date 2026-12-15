@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="154" height="142" viewBox="0 0 154 142">
+ <defs>
+  <linearGradient id="post"><stop stop-color="#5a346f"/><stop offset=".35" stop-color="#cdacf4"/><stop offset=".65" stop-color="#9f75cd"/><stop offset="1" stop-color="#603474"/></linearGradient>
+  <linearGradient id="board" x2="0" y2="1"><stop stop-color="#cf8bff"/><stop offset=".38" stop-color="#964cdb"/><stop offset="1" stop-color="#57219a"/></linearGradient>
+  <g id="leg" stroke="#451e57" stroke-width="4"><rect x="16" y="14" width="17" height="113" rx="7" fill="url(#post)"/><rect x="6" y="118" width="36" height="16" rx="6" fill="url(#board)"/></g>
+ </defs>
+ <use href="#leg"/><use href="#leg" x="105"/>
+ <g stroke="#43194f" stroke-width="5" stroke-linejoin="round">
+  <rect x="3" y="4" width="148" height="84" rx="14" fill="url(#board)"/>
+  <path d="M13 18q3-6 10-6h108q6 0 9 6" fill="none" stroke="#f4d8ff" stroke-width="4" stroke-linecap="round"/>
+  <path d="M11 68h132v13H11z" fill="#ff893f" stroke-width="3"/>
+  <path d="m19 70-6 9m25-9-6 9m25-9-6 9m25-9-6 9m25-9-6 9m25-9-6 9m25-9-6 9" stroke="#fff9cd" stroke-width="9"/>
+  <path d="M65 17h24v22h19L77 73 46 39h19Z" fill="#fffbd6"/>
+  <path d="M23 33v18m102-18v18" stroke-linecap="round" stroke-width="9" stroke="#ebadff"/>
+ </g>
+</svg>

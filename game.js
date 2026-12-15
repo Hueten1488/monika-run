@@ -77,8 +77,8 @@ function resize() {
   road = height*.792;
   size = Math.min(height*.245,width*.231);
   playerX = width*.215;
-  jumpHeight = Math.min(height*.302, width*.365);
-  stride = Math.min(width*.565,height*.95);
+  jumpHeight = Math.min(height*.238, width*.337);
+  stride = Math.min(width*.52,height*.95);
   if (ready) draw();
 }
 function setMode(next) {
@@ -89,8 +89,9 @@ function setMode(next) {
   $('home').hidden = $('best').hidden = !home;
   $('stats').hidden = home;
   $('race').hidden = next!=='run';
-  $('reward').hidden = next!=='run' || !recovering();
+  updateBonus();
   $('stop').hidden = next !== 'run';
+  $('slide').hidden = next !== 'run';
   $('help').hidden = !home;
   $('openBoard').hidden = next !== 'end';
   $('sync').hidden=true;
@@ -111,7 +112,9 @@ function setMode(next) {
       $('distance').textContent = Math.floor(run.meters) + ' м';
       $('recap').hidden=next!=='end';
       $('recap').textContent=run.finished ? (run.hits===0?'Без единой ошибки!':'Дистанция пройдена!') :
-        ({bee:'Под пчелой беги без прыжка.',double:'Две лужи — один прыжок.',hurdle:'Пройди над барьером в верхней точке прыжка.',water:'Прыгай в начале дуги из косточек.'})[run.lastHit];
+        ({bee:'Под пчелой беги без прыжка.',double:'Обе лужи нужно перепрыгнуть за раз.',hurdle:'На вершине прыжка окажись над барьером.',water:'Прыгай в начале дуги из косточек.',
+          stack:'Перед ящиками быстро нажми дважды.',gate:'У ворот нажми «Подкат» или стрелку вниз.',
+          ball:'Мяч катится навстречу. Прыгай по дуге косточек.'})[run.lastHit];
       $('total').textContent = run.treats;
       $('high').textContent=bestTreats==null ? record+' м' : boneCount(bestTreats);
     }
@@ -119,8 +122,28 @@ function setMode(next) {
   } else document.activeElement?.blur();
   if(next==='home') queueMicrotask(()=>window.applyGameUpdate?.());
 }
-function recovering() {
-  return run && run.life>0 && run.life<fullLife && !run.recovered;
+function doubling() {
+  return run.doubleUntil>run.time;
+}
+function updateBonus() {
+  const active=mode==='run' && run.life>0 && doubling();
+  $('reward').hidden=!active;
+  $('treats').parentElement.classList.toggle('doubled',active);
+  if(active) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
+}
+function checkNote(previous) {
+  if(previous<course.noteX && run.travel>=course.noteX) {
+    if(air()>=.66) {
+      run.doubleUntil=run.time+course.doubleSeconds;
+      burst(playerX,road-jumpHeight-size*.34,'sparkle',22);
+      melody([523,784,1047,1568]);
+      message('Косточки ×2 на 30 секунд!');
+      updateBonus();
+    }
+  } else if(!run.warned && run.travel<course.noteX && course.noteX-run.travel<1.6*run.speed) {
+    run.warned=true;
+    message('Поймай 5 000 ₽ в прыжке!',1.58);
+  }
 }
 function updateDistance() {
   const meters=Math.floor(run.meters);
@@ -131,8 +154,6 @@ function updateDistance() {
 function hud() {
   $('treats').textContent = run.treats;
   updateDistance();
-  $('reward').hidden=!recovering();
-  if (recovering()) $('reward').textContent='♥ '+run.recovery+' / '+course.recovery;
   $('lives').setAttribute('aria-label','Осталось сердечек — ' + run.life);
   [...$('lives').children].forEach((el,i) => el.classList.toggle('lost',i >= run.life));
 }
@@ -145,9 +166,10 @@ function start() {
   if (!ready || !player || signingIn) return;
   enableAudio();
   particles = [];
-  run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,buffer:0,hurt:0,
+  $('slide').classList.remove('sliding');
+  run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),objects:[],track:course.layout(),cursor:0,step:0,newBest:false,
-    hits:0,recovery:0,recovered:false,finished:false,celebration:0};
+    hits:0,scroll:0,doubleUntil:0,warned:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
   setMode('run');
@@ -170,16 +192,29 @@ function end() {
 function jump() {
   if (mode !== 'run' || run.life === 0 || run.finished) return;
   if (run.jump > 0) {
-    if (run.jump < .13) run.buffer = .14;
+    const elapsed=jumpPeriod-run.jump;
+    if (!run.boostAt && elapsed<.43) {
+      run.boostAt=Math.max(course.secondTap,elapsed);
+      tone(540,1250,.19,.05);
+    } else if (run.jump < .095) run.buffer = .105;
     return;
   }
+  run.duck=0;
+  run.boostAt=0;
   run.jump = jumpPeriod;
   run.buffer = 0;
   burst(playerX,road,'dust',5);
   tone(300,820,.2,.04,0,'triangle');
 }
 function air() {
-  return course.height(run.jump);
+  return course.height(run.jump,run.boostAt);
+}
+function slide() {
+  if(mode!=='run' || !run.life || run.finished || run.duck>.16 || run.jump>.16) return;
+  run.jump=run.buffer=run.boostAt=0;
+  run.duck=course.slidePeriod;
+  burst(playerX,road,'dust',9);
+  tone(360,125,.22,.05);
 }
 // World positions stay in units of travel so rotating a phone preserves the jump timing.
 function addTreat(x,y) {
@@ -188,20 +223,21 @@ function addTreat(x,y) {
 function layoutTrack() {
   while (run.cursor<run.track.length) {
     const item=run.track[run.cursor];
-    if(item.x-run.travel>=width/stride+1) break;
+    if(item.x-run.travel>=width/viewScale()+1) break;
     run.cursor++;
     run.objects.push(item);
-    const half=jumpPeriod*course.pace(item.x)/2;
     for (let i=0; i<item.count; i++) {
-      const t=1.62*(i/(item.count-1)-.5);
-      addTreat(item.x+t*half,item.kind==='bee'?0:1-t*t);
+      const {x,y}=course.trail(item,i);
+      addTreat(x,y);
     }
   }
 }
 function introduce(item,dx) {
-  if (!item.introduction || dx>1.17*run.speed) return;
+  if (!item.introduction || dx<0 || dx>1.42*run.speed) return;
   item.introduction=false;
-  message({bee:'Пчела! Беги без прыжка',hurdle:'Перепрыгни барьер!',double:'Две лужи — один прыжок!'}[item.kind],1.28);
+  message({bee:'Пчела! Беги без прыжка',hurdle:'Перепрыгни барьер!',double:'Две лужи — один прыжок!',
+    stack:'Ящики! Нажми дважды для прыжка',gate:'Ворота! Нажми «Подкат» у входа',
+    ball:'Мяч! Прыгай по косточкам'}[item.kind],1.52);
 }
 function celebrate() {
   run.finished=true;
@@ -221,16 +257,10 @@ function burst(x,y,kind,count) {
 }
 function collect(item,x,y) {
   item.used = true;
-  run.treats++;
-  burst(x,y,'sparkle',6);
+  run.treats+=doubling()?2:1;
+  burst(x,y,'sparkle',doubling()?10:6);
   const note = [659,784,880,988,1175][(run.treats-1)%5];
   tone(note,note*1.16,.145,.045);
-  if (recovering() && ++run.recovery===course.recovery) {
-    run.recovered=true;
-    run.life++;
-    message('+1 сердечко!');
-    melody([660,880,1320]);
-  }
   hud();
 }
 function splash(item) {
@@ -239,6 +269,7 @@ function splash(item) {
   run.lastHit=item.kind;
   run.hits++;
   run.hurt=.48;
+  updateBonus();
   burst(playerX+size*.12,road,item.kind==='water'||item.kind==='double'?'water':'dust',21);
   tone(260,72,.25,.095,0,'triangle');
   tone(420,135,.19,.04,.07);
@@ -262,14 +293,20 @@ function tick(dt) {
     if (!run.hurt) end();
     return;
   }
+  const seconds=Math.ceil(run.doubleUntil-run.time);
   run.time+=dt;
+  if(seconds>0 && Math.ceil(run.doubleUntil-run.time)!==seconds) updateBonus();
   run.hint-=dt;
   if (run.hint<=0) $('message').hidden=true;
   run.jump=Math.max(0,run.jump-dt);
+  if(run.duck>0) run.duck=Math.max(0,run.duck-dt);
   run.buffer-=dt;
   if (run.buffer>0 && !run.jump) jump();
-  run.speed=course.pace(run.travel);
+  const previous=run.travel;
+  run.speed=course.pace(previous);
   run.travel=Math.min(course.finish,run.travel+run.speed*dt);
+  run.scroll+=(run.travel-previous)*viewScale()/width;
+  checkNote(previous);
   run.step += dt*(2.15+run.speed*.8);
   const lastMeter = Math.floor(run.meters);
   run.meters = run.travel*10;
@@ -290,18 +327,19 @@ function tick(dt) {
     const dx=item.x-run.travel;
     if (item.kind!=='treat') {
       introduce(item,dx);
-      if (!run.hurt && course.hit(item,run.travel,air())) {
+      if (!run.hurt && course.hit(item,run.travel,air(),run.duck>0)) {
         splash(item);
         if (!run.life) break;
       }
     } else {
-      const dy = (item.y-air())*jumpHeight;
-      if (Math.abs(dx*stride-size*.09)<size*.42 && Math.abs(dy)<size*.41) {
-        collect(item,playerX+dx*stride,road-item.y*jumpHeight-size*.34);
+      // Test in world units so phone orientation cannot change the score.
+      if (course.canCollect(dx/run.speed,item.y-air())) {
+        collect(item,playerX+dx*viewScale(),road-item.y*jumpHeight-size*.34);
       }
     }
   }
-  run.objects=run.objects.filter(item => item.x>run.travel-(playerX+size)/stride-(item.span||0)/2);
+  const left=run.travel-(playerX+size)/viewScale();
+  run.objects=run.objects.filter(item => item.x>left-(item.span||0)/2);
 }
 
 function sprite(img,x,y,w,h=w*img.height/img.width,angle=0) {
@@ -424,16 +462,26 @@ function title() {
   for(let i=-1;i<=1;i++) treat(cx+i*bone*1.27,y+(i*i*.85-.48)*bone-Math.max(0,height-width)*.07,bone,i+1);
 }
 function runner() {
+  $('slide').classList.toggle('sliding',run.duck>0);
   const t = air();
   const lift = t*jumpHeight;
-  const frame = run.finished ? 2 : run.jump ? 0 : Math.floor(run.step*6)%6;
+  const frame = run.finished || run.duck ? 2 : run.jump ? 0 : Math.floor(run.step*6)%6;
   const sheet = dog==='monika' ? pictures.run : pictures.pugRun;
   const fw = sheet.width/3, fh = sheet.height/2;
   const base = road - lift - [20,1,0,4,0,9][frame]*size/fw;
   shadow(playerX,road+size*.019,size*(1.07-.38*t));
   ctx.save();
   if (run.hurt && !reduceMotion && Math.floor(run.hurt*10)%2) ctx.globalAlpha=.52;
-  ctx.translate(playerX,base-size*.34);
+  if(run.duck) {
+    ctx.strokeStyle='#fff5cf';ctx.lineWidth=size*.025;ctx.lineCap='round';
+    for(let i=0;i<3;i++){
+      const y=road-size*(.06+i*.095);
+      ctx.beginPath();ctx.moveTo(playerX-size*(.68+i*.08),y);ctx.lineTo(playerX-size*.44,y);ctx.stroke();
+    }
+    ctx.translate(playerX,road);
+    ctx.scale(1,.8);
+    ctx.translate(0,-size*.34);
+  } else ctx.translate(playerX,base-size*.34);
   if (run.jump) ctx.rotate(.35*(.5-run.jump/jumpPeriod));
   // The pug's last pose extends slightly left of its grid cell.
   const split = dog==='olympus' && frame>=4;
@@ -442,13 +490,46 @@ function runner() {
   ctx.drawImage(sheet,sx,Math.floor(frame/3)*fh,sw,fh,-size*.5,-size*.35,size,size*fh/fw);
   ctx.restore();
 }
-function obstacleSprite(item,x) {
-  const span=item.span*stride;
+// Widen the view gradually so a fast obstacle is still visible before take-off.
+function viewScale(){
+  return Math.min(stride,width*(.61/run.speed+.135));
+}
+function banknote(x) {
+  const w=size*1.25;
+  if(run.doubleUntil || x>width+w || x<-w) return;
+  const wave=reduceMotion ? 0 : Math.sin(animationTime*5);
+  const y=road-jumpHeight*1.04-size*.34+wave*w*.04;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,w*.88);
+  glow.addColorStop(0,'#fffebe');
+  glow.addColorStop(.55,'#ffec5d9c');
+  glow.addColorStop(1,'#ffd43c00');
+  ctx.fillStyle=glow;
+  ctx.fillRect(x-w,y-w,2*w,2*w);
+  sprite(pictures.note,x,y,w,w*.49,-.13+.075*wave);
+  star(x-w*.48,y-w*.28,w*.113);
+  star(x+w*.43,y+w*.25,w*.092);
+}
+function obstacleSprite(item,x,scale) {
+  const span=item.span*scale;
   if (item.kind==='bee') {
     const w=jumpHeight*.43, y=road-jumpHeight*.99;
     const phase=reduceMotion?0:Math.sin(animationTime*21);
     shadow(x,road,w);
     sprite(pictures.bee,x,y+phase*w*.035,w,w*.83,phase*.075);
+  } else if(item.kind==='stack'){
+    const h=item.clearance*jumpHeight;
+    shadow(x,road,h*.85);
+    sprite(pictures.stack,x,road-h*.49,h*.58,h);
+  } else if(item.kind==='gate'){
+    const h=size*1.41;
+    shadow(x,road,h*1.22);
+    sprite(pictures.gate,x,road-h*.45,h*1.08,h);
+  } else if(item.kind==='ball'){
+    const w=jumpHeight*item.clearance;
+    const shift=(x-playerX)*.27;
+    const bounce=reduceMotion ? 0 : Math.abs(Math.sin(shift/w*5))*w*.115;
+    shadow(x+shift,road,w*1.2);
+    sprite(pictures.ball,x+shift,road-w*.47-bounce,w,w,reduceMotion ? 0 : 2*shift/w);
   } else if (item.kind==='hurdle') {
     const h=item.clearance*jumpHeight;
     shadow(x,road,span*1.35);
@@ -476,18 +557,20 @@ function finishLine(x) {
 }
 function draw() {
   const home = mode==='home' || mode==='help';
-  park(home ? 0 : run.travel*stride);
+  park(home ? 0 : run.scroll*width);
   if (home) {
     title();
     return;
   }
-  finishLine(playerX+(course.finish-run.travel)*stride);
+  const scale=viewScale();
+  finishLine(playerX+(course.finish-run.travel)*scale);
+  banknote(playerX+(course.noteX-run.travel)*scale);
   for(const item of run.objects) {
-    const x=playerX+(item.x-run.travel)*stride;
-    const margin=item.span ? item.span*stride*.6 : size;
+    const x=playerX+(item.x-run.travel)*scale;
+    const margin=Math.max(size,(item.span||0)*scale*.6);
     if (x>width+margin || x<-margin) continue;
-    if (item.kind!=='treat') obstacleSprite(item,x);
-    else if (!item.used) treat(x,road-item.y*jumpHeight-size*.34,Math.min(size*.31,stride*.129),item.x*3);
+    if (item.kind!=='treat') obstacleSprite(item,x,scale);
+    else if (!item.used) treat(x,road-item.y*jumpHeight-size*.34,Math.min(size*.30,scale*.128),item.x*3);
   }
   runner();
   for(const p of particles) {
@@ -549,11 +632,18 @@ canvas.onpointerdown=e=>{
     jump();
   }
 };
+$('slide').onpointerdown=e=>{
+  if(e.isPrimary && e.button===0) {e.preventDefault();slide()}
+};
+$('slide').onclick=e=>{if(!e.detail) slide()};
 window.addEventListener('keydown',e=>{
   if ($('board').open || e.target.tagName==='INPUT') return;
   if (mode==='home' && (!player || signingIn)) return;
   if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-  if (e.code==='Escape' || e.code==='KeyP') {
+  if(mode==='run' && ['ArrowDown','KeyS'].includes(e.code)){
+    e.preventDefault();
+    slide();
+  } else if (e.code==='Escape' || e.code==='KeyP') {
     if (mode==='run') pause();
     else if (mode!=='home') closeDialog();
   } else if (['Space','ArrowUp','KeyW'].includes(e.code)) {
@@ -570,7 +660,7 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg'].map(async filename=>{
+Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();

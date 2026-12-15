@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="228" height="112" viewBox="0 0 228 112">
+ <defs>
+  <linearGradient id="paper" x2=".95" y2=".65"><stop stop-color="#ff8136"/><stop offset=".45" stop-color="#fff3bb"/><stop offset="1" stop-color="#ff8340"/></linearGradient>
+  <linearGradient id="foil" x2=".3" y2="1"><stop stop-color="#fffbe0"/><stop offset=".45" stop-color="#ffeb73"/><stop offset="1" stop-color="#ffa300"/></linearGradient>
+  <path id="zero" d="M0 10a10 10 0 0 1 20 0v19a10 10 0 0 1-20 0z"/>
+  <g id="value" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M46 36H28l-2 17c27-11 27 33-1 20"/>
+    <use href="#zero" x="62" y="36"/><use href="#zero" x="95" y="36"/><use href="#zero" x="128" y="36"/>
+    <path d="M178 75V36h12a11 11 0 1 1 0 22h-19m0 9h23"/>
+  </g>
+ </defs>
+ <rect x="3" y="4" width="222" height="104" rx="12" fill="url(#paper)" stroke="#823015" stroke-width="6"/>
+ <path d="M12 25q12 0 12-12h180q0 12 12 12v62q-12 0-12 12H24q0-12-12-12z" fill="none" stroke="#dc5327" stroke-width="4"/>
+ <path d="M19 29h190M19 84h190" stroke="#fffcbd" stroke-width="3" stroke-dasharray="4 4"/>
+ <path d="M153 8h13v96h-13z" fill="url(#foil)"/>
+ <g fill="#c54922" transform="translate(113 17) scale(.6)">
+  <ellipse cx="-11" cy="0" rx="4" ry="5"/><ellipse cx="-4" cy="-6" rx="4" ry="5"/><ellipse cx="5" cy="-6" rx="4" ry="5"/><ellipse cx="12" cy="0" rx="4" ry="5"/>
+  <path d="M-9 10Q0-8 9 10Q11 17 0 14Q-11 17-9 10"/>
+ </g>
+ <use href="#value" stroke="#fffeda" stroke-width="15"/>
+ <use href="#value" stroke="#9c281e" stroke-width="9"/>
+ <path d="M14 8h86M174 8h36" stroke="#fffee6" stroke-width="4" stroke-linecap="round"/>
+</svg>

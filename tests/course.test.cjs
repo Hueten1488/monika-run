@@ -4,60 +4,105 @@ const course = require('../course.js');
 
 function generate(seed) {
   const rand = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296;
-  const items = [];
-  let previous=0;
-  for(let x=2.35; x<course.finish-1.6;) {
-    const item=course.obstacle(x,previous,rand);
-    items.push(item);
-    previous=x;
-    x=item.next;
-  }
-  return items;
+  return course.layout(rand);
 }
 
-test('All obstacle types have a safe action and penalize the wrong one',()=>{
+test('Each obstacle has a safe action and punishes the wrong action',()=>{
   const seen=new Set();
   for(const item of generate(712)) {
     seen.add(item.kind);
     const overhead=item.kind==='bee';
+    const gate=item.kind==='gate';
+    const stack=item.kind==='stack';
+    const high=course.height(course.jumpPeriod-.45,course.secondTap);
     assert.equal(course.hit(item,item.x,0),!overhead);
-    assert.equal(course.hit(item,item.x,1),overhead);
+    assert.equal(course.hit(item,item.x,1),overhead || gate || stack);
+    assert.equal(course.hit(item,item.x,high),overhead || gate);
+    assert.equal(course.hit(item,item.x,0,true),!overhead && !gate);
     assert.equal(course.hit(item,item.x+item.span,overhead?1:0),false);
   }
-  assert.deepEqual([...seen],['water','hurdle','bee','double']);
+  assert.deepEqual([...seen],['water','hurdle','bee','stack','gate','ball','double']);
 });
 
-test('Even the fastest combinations allow centered jumps at 30 fps',()=>{
+test('A second tap adds height only after the kick and always lands on time',()=>{
+  const {height,jumpPeriod,secondTap}=course;
+  assert.equal(height(jumpPeriod-.1,secondTap),height(jumpPeriod-.1));
+  assert.ok(height(jumpPeriod-.45,secondTap)>1.6);
+  assert.equal(height(0,secondTap),0);
+  assert.equal(height(jumpPeriod-.3,.35),height(jumpPeriod-.3));
+});
+
+test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
     const items=generate(seed);
-    let remaining=0,travel=0,i=0;
+    const bones=[.64,.855,1.07].map(x=>({x,y:0}));
+    for(const item of items) {
+      for(let i=0;i<item.count;i++) bones.push(course.trail(item,i));
+    }
+    let remaining=0,duck=0,boost=0,travel=0,action=0,obstacle=0,bone=0;
+    let noteJump=false,expires=0,ticks=0,extra=0;
     for(let frame=0;travel<course.finish;frame++){
-      const target=items[i];
-      if(target && target.kind!=='bee' && !remaining &&
-         (target.x-travel)/course.pace(travel)<=course.jumpPeriod/2+1/60) {
+      if(!noteJump && (course.noteX-travel)/course.pace(travel)<=course.jumpPeriod/2+1/60){
+        assert.equal(remaining,0);
         remaining=course.jumpPeriod;
+        duck=boost=0;
+        noteJump=true;
+      }
+      const target=items[action];
+      if(target){
+        const ahead=target.kind==='gate' ? .33 : target.kind==='stack' ? .45 : course.jumpPeriod/2;
+        if((target.x-travel)/course.pace(travel)<=ahead+1/60){
+          if(target.kind==='gate') {
+            assert.equal(remaining,0);
+            duck=course.slidePeriod;
+          } else if(target.kind!=='bee') {
+            assert.equal(remaining,0);
+            remaining=course.jumpPeriod;
+            boost=target.kind==='stack' ? course.secondTap : 0;
+            duck=0;
+          }
+          action++;
+        }
       }
       for(let j=0;j<4;j++) {
         remaining=Math.max(0,remaining-1/120);
-        travel+=course.pace(travel)/120;
-        if(!target) continue;
-        assert.ok(!course.hit(target,travel,course.height(remaining)));
-        if(items[i]===target && travel>target.x+target.span/2)i++;
+        duck=Math.max(0,duck-1/120);
+        const speed=course.pace(travel);
+        travel+=speed/120;
+        const lift=course.height(remaining,boost);
+        ticks++;
+        if(!expires && travel>=course.noteX) {
+          assert.ok(lift>=.66);
+          expires=ticks+120*course.doubleSeconds;
+        }
+        const item=items[obstacle];
+        if(item) {
+          assert.ok(!course.hit(item,travel,lift,duck>0));
+          if(travel>item.x+item.span/2) obstacle++;
+        }
+        const treat=bones[bone];
+        if(treat && course.canCollect((treat.x-travel)/speed,treat.y-lift)) {
+          bone++;
+          if(ticks<expires) extra++;
+        }
       }
-      assert.ok(frame<5000);
+      assert.ok(frame<4000);
     }
-    assert.equal(i,items.length);
+    assert.equal(obstacle,items.length);
+    assert.equal(bone,600);
+    assert.equal(extra,150);
+    assert.equal(bone+extra,750);
   }
 });
 
 test('The course accelerates and requires tighter timing at the end',()=>{
-  assert.ok(course.pace(course.finish)>1.8*course.pace(0));
+  assert.ok(course.pace(course.finish)>2.4*course.pace(0));
   const items=generate(12);
-  for(const kind of ['water','hurdle','double']){
+  for(const kind of ['water','hurdle','double','ball']){
     const group=items.filter(item=>item.kind===kind);
     const tolerance=item=>course.jumpPeriod*Math.sqrt(1-item.clearance)-item.span/course.pace(item.x);
     assert.ok(tolerance(group.at(-1))<tolerance(group[0]));
-    assert.ok(group.every(item=>tolerance(item)>.18));
+    assert.ok(group.every(item=>tolerance(item)>.135));
   }
 });
 
