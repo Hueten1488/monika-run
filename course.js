@@ -5,10 +5,7 @@ const course = (() => {
   const finish=250, jumpPeriod=.82, slidePeriod=.66, secondTap=.18;
   const slope=.94/finish;
   const pace=x=>1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish);
-  const noteX=80, doubleSeconds=30, totalTreats=600, doubleTreats=150;
-  // After 330 m speed is linear in position. Solve dx/dt = pace(x) to
-  // leave a short empty stretch at expiry, independent of frame rate.
-  const expiryX=noteX+pace(noteX)*Math.expm1(slope*doubleSeconds)/slope;
+  const doubleSeconds=30, totalTreats=600, doubleTreats=150;
   const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
   function height(remaining,boostAt=0) {
     const elapsed=jumpPeriod-remaining;
@@ -50,22 +47,29 @@ const course = (() => {
     });
   }
   function layout(rng=Math.random) {
-    const track=[];
+    const obstacles=[];
     let previous=0;
     for(let x=2.35; x<finish-1.6;) {
-      const item=obstacle(x,previous,rng,track);
-      if(Math.abs(x-noteX)>1.1*pace(noteX) && Math.abs(x-expiryX)>.54*pace(expiryX)) {
-        track.push(item);
-      }
+      const item=obstacle(x,previous,rng,obstacles);
+      obstacles.push(item);
       previous=x;
       x=item.next;
     }
-    // Exactly 600 bones per course, 150 inside the optional double window.
-    const before=185;
-    distribute(track.filter(item=>item.x<noteX),before-3);
-    distribute(track.filter(item=>item.x>noteX && item.x<expiryX),doubleTreats);
-    distribute(track.filter(item=>item.x>expiryX),totalTreats-before-doubleTreats);
-    return track;
+    // Replace one ordinary obstacle, leaving the lessons and their hints intact.
+    // Even at 1,700 m there is time for the full bonus before the finish.
+    const intros=obstacles.filter(item=>item.introduction);
+    const choices=obstacles.filter(({x})=>x>=35 && x<=170 &&
+      intros.every(item=>Math.abs(item.x-x)>1.8*pace(x)));
+    const noteX=choices[Math.floor(rng()*choices.length)].x;
+    // After 330 m speed is linear in position. Solve dx/dt = pace(x) and
+    // keep the pickup and expiry clear of adjacent bone trails.
+    const expiryX=noteX+pace(noteX)*Math.expm1(slope*doubleSeconds)/slope;
+    const track=obstacles.filter(({x})=>Math.abs(x-noteX)>1.1*pace(noteX) &&
+      Math.abs(x-expiryX)>.54*pace(expiryX));
+    const inside=item=>item.x>noteX && item.x<expiryX;
+    distribute(track.filter(inside),doubleTreats);
+    distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
+    return {track,noteX};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -87,6 +91,6 @@ const course = (() => {
   function canCollect(seconds,liftDifference) {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
-  return {finish,noteX,doubleSeconds,doubleTreats,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
+  return {finish,doubleSeconds,doubleTreats,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;

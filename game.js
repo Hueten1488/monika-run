@@ -132,7 +132,7 @@ function updateBonus() {
   if(active) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
 }
 function checkNote(previous) {
-  if(previous<course.noteX && run.travel>=course.noteX) {
+  if(previous<run.noteX && run.travel>=run.noteX) {
     if(air()>=.66) {
       run.doubleUntil=run.time+course.doubleSeconds;
       burst(playerX,road-jumpHeight-size*.34,'sparkle',22);
@@ -140,7 +140,7 @@ function checkNote(previous) {
       message('Косточки ×2 на 30 секунд!');
       updateBonus();
     }
-  } else if(!run.warned && run.travel<course.noteX && course.noteX-run.travel<1.6*run.speed) {
+  } else if(!run.warned && run.travel<run.noteX && run.noteX-run.travel<1.6*run.speed) {
     run.warned=true;
     message('Поймай 5 000 ₽ в прыжке!',1.58);
   }
@@ -168,7 +168,7 @@ function start() {
   particles = [];
   $('slide').classList.remove('sliding');
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
-    hint:0,speed:course.pace(0),objects:[],track:course.layout(),cursor:0,step:0,newBest:false,
+    hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
     hits:0,scroll:0,doubleUntil:0,warned:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
@@ -564,7 +564,7 @@ function draw() {
   }
   const scale=viewScale();
   finishLine(playerX+(course.finish-run.travel)*scale);
-  banknote(playerX+(course.noteX-run.travel)*scale);
+  banknote(playerX+(run.noteX-run.travel)*scale);
   for(const item of run.objects) {
     const x=playerX+(item.x-run.travel)*scale;
     const margin=Math.max(size,(item.span||0)*scale*.6);

@@ -9,7 +9,7 @@ function generate(seed) {
 
 test('Each obstacle has a safe action and punishes the wrong action',()=>{
   const seen=new Set();
-  for(const item of generate(712)) {
+  for(const item of generate(712).track) {
     seen.add(item.kind);
     const overhead=item.kind==='bee';
     const gate=item.kind==='gate';
@@ -34,7 +34,7 @@ test('A second tap adds height only after the kick and always lands on time',()=
 
 test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
-    const items=generate(seed);
+    const {track:items,noteX}=generate(seed);
     const bones=[.64,.855,1.07].map(x=>({x,y:0}));
     for(const item of items) {
       for(let i=0;i<item.count;i++) bones.push(course.trail(item,i));
@@ -42,7 +42,7 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
     let remaining=0,duck=0,boost=0,travel=0,action=0,obstacle=0,bone=0;
     let noteJump=false,expires=0,ticks=0,extra=0;
     for(let frame=0;travel<course.finish;frame++){
-      if(!noteJump && (course.noteX-travel)/course.pace(travel)<=course.jumpPeriod/2+1/60){
+      if(!noteJump && (noteX-travel)/course.pace(travel)<=course.jumpPeriod/2+1/60){
         assert.equal(remaining,0);
         remaining=course.jumpPeriod;
         duck=boost=0;
@@ -71,7 +71,7 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
         travel+=speed/120;
         const lift=course.height(remaining,boost);
         ticks++;
-        if(!expires && travel>=course.noteX) {
+        if(!expires && travel>=noteX) {
           assert.ok(lift>=.66);
           expires=ticks+120*course.doubleSeconds;
         }
@@ -97,7 +97,7 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
 
 test('The course accelerates and requires tighter timing at the end',()=>{
   assert.ok(course.pace(course.finish)>2.4*course.pace(0));
-  const items=generate(12);
+  const items=generate(12).track;
   for(const kind of ['water','hurdle','double','ball']){
     const group=items.filter(item=>item.kind===kind);
     const tolerance=item=>course.jumpPeriod*Math.sqrt(1-item.clearance)-item.span/course.pace(item.x);
@@ -106,13 +106,19 @@ test('The course accelerates and requires tighter timing at the end',()=>{
   }
 });
 
-test('All tracks offer exactly 600 treats across the whole race',()=>{
+test('Note varies between runs without blocking a lesson or changing the 600 bones',()=>{
+  const locations=new Set();
   for(let seed=0;seed<500;seed++){
-    let state=seed;
-    const track=course.layout(()=> (state=(Math.imul(state,1664525)+1013904223)>>>0) / 4294967296);
+    const {track,noteX}=generate(seed);
+    locations.add(Math.floor(noteX));
+    assert.ok(noteX>=35 && noteX<=170);
+    assert.equal(track.filter(item=>item.introduction).length,6);
+    assert.ok(track.every(item=>Math.abs(item.x-noteX)>course.pace(noteX)*(item.introduction?1.8:1.1)));
     assert.equal(track.reduce((sum,item)=>sum+item.count,3),600);
     assert.ok(track.every(item=>item.count>=2));
   }
+  assert.ok(locations.size>100);
+  assert.ok(Math.min(...locations)<45 && Math.max(...locations)>160);
 });
 
 test('Treats only improve a personal best at the finish',()=>{
