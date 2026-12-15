@@ -144,6 +144,24 @@ function updateBonus() {
   if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
   if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
 }
+function checkHeart(previous) {
+  if(previous<run.heartX && run.travel>=run.heartX) {
+    if(air()<.66) return;
+    run.heartTaken=true;
+    if(run.life===fullLife) {
+      message('Все сердечки на месте!');
+      return;
+    }
+    run.life++;
+    hud();
+    burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',16);
+    melody([523,659,784,1047]);
+    message('+1 жизнь!');
+  } else if(!run.heartWarned && run.life<fullLife && run.travel<run.heartX && run.heartX-run.travel<1.6*run.speed) {
+    run.heartWarned=true;
+    message('Поймай сердечко в прыжке!',1.58);
+  }
+}
 function checkShield(previous) {
   if(previous<run.shieldX && run.travel>=run.shieldX) {
     if(air()<.66) return;
@@ -227,7 +245,8 @@ function start() {
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
     hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,
-    magnetUntil:0,magnetWarned:false,shield:'available',shieldWarned:false,finished:false,celebration:0};
+    magnetUntil:0,magnetWarned:false,shield:'available',shieldWarned:false,
+    heartTaken:false,heartWarned:false,finished:false,celebration:0};
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
   setMode('run');
@@ -402,6 +421,7 @@ function tick(dt) {
   checkJet(previous);
   checkMagnet(previous);
   checkShield(previous);
+  checkHeart(previous);
   run.step += dt*(2.15+run.speed*.8);
   const lastMeter = Math.floor(run.meters);
   run.meters = run.travel*10;
@@ -736,6 +756,7 @@ function draw() {
   if(!run.jetUntil) pickup(playerX+(run.jetX-run.travel)*scale,pictures.jetpack);
   if(!run.magnetUntil) pickup(playerX+(run.magnetX-run.travel)*scale,pictures.magnet);
   if(run.shield==='available') pickup(playerX+(run.shieldX-run.travel)*scale,pictures.shield);
+  if(!run.heartTaken) pickup(playerX+(run.heartX-run.travel)*scale,pictures.heart);
   const magnetic=magnetized();
   const lift=air();
   if(magnetic) magnetField(playerX,road-lift*jumpHeight-size*.34);
@@ -834,7 +855,7 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg','shield.svg'].map(async filename=>{
+Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg','shield.svg','heart.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();

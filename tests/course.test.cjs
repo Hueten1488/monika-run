@@ -172,18 +172,22 @@ test('A random magnet lasts 15 seconds, can double bones and never wastes flight
   assert.ok(locations.size>80 && overlaps>0 && overlaps<500);
 });
 
-test('A single shield is reachable away from other pickups, lessons and jet flights',()=>{
-  const locations=new Set();
+test('Shield and heart can be jumped for separately, away from lessons and flights',()=>{
+  const shields=new Set(), hearts=new Set();
   for(let seed=1;seed<=500;seed++){
-    const {track,shieldX,noteX,magnetX,jetX}=generate(seed);
-    assert.ok(shieldX>=35 && shieldX<=210);
-    locations.add(Math.floor(shieldX));
+    const {track,shieldX,heartX,noteX,magnetX,jetX}=generate(seed);
+    shields.add(Math.floor(shieldX));
+    hearts.add(Math.floor(heartX));
     let landing=jetX;
     for(let i=0;i<5*120;i++) landing+=course.pace(landing)*4/120;
-    assert.ok(shieldX<jetX-2.5*course.pace(jetX) || shieldX>landing+2.5*course.pace(landing));
-    for(const x of [noteX,magnetX]) assert.ok(Math.abs(shieldX-x)>2.5*course.pace(x));
-    assert.ok(track.every(item=>Math.abs(item.x-shieldX)>(item.introduction?2.5:1.1)*course.pace(shieldX)));
-    assert.ok(track.some(item=>item.x>shieldX));
+    assert.ok(Math.abs(heartX-shieldX)>2.5*course.pace(shieldX));
+    for(const pickup of [shieldX,heartX]){
+      assert.ok(pickup>=35 && pickup<=210);
+      assert.ok(pickup<jetX-2.5*course.pace(jetX) || pickup>landing+2.5*course.pace(landing));
+      for(const x of [noteX,magnetX]) assert.ok(Math.abs(pickup-x)>2.5*course.pace(x));
+      assert.ok(track.every(item=>Math.abs(item.x-pickup)>(item.introduction?2.5:1.1)*course.pace(pickup)));
+      assert.ok(track.some(item=>item.x>pickup));
+    }
   }
-  assert.ok(locations.size>100);
+  assert.ok(shields.size>100 && hearts.size>100);
 });
