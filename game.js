@@ -114,6 +114,7 @@ function setMode(next) {
     }
     $('go').focus({preventScroll:true});
   } else document.activeElement?.blur();
+  if(next==='home') queueMicrotask(()=>window.applyGameUpdate?.());
 }
 function recovering() {
   return run && run.life>0 && run.life<fullLife && !run.recovered;
@@ -568,7 +569,7 @@ resize();
 setMode('home');
 Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg'].map(async filename=>{
   const img = new Image();
-  img.src = window.embeddedAssets?.[filename] || 'assets/'+filename;
+  img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();
   pictures[filename.split('.')[0]]=img;
 })).then(()=>{
@@ -717,6 +718,7 @@ $('login').onsubmit=async e=>{
   } finally {
     $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
     $('enter').textContent='Войти';
+    window.applyGameUpdate?.();
   }
 };
 $('profile').onclick=()=>{switchProfile(true);$('nickname').select()};
@@ -751,7 +753,10 @@ function syncBest(p) {
       }
     } catch {
       syncStatus(p,'Рекорд на устройстве. Повторим отправку, когда появится связь.');
-    } finally {p.sending=null}
+    } finally {
+      p.sending=null;
+      window.applyGameUpdate?.();
+    }
   })();
   return p.sending;
 }
@@ -817,6 +822,7 @@ async function scores(remove=false){
     if(seq===boardRequest) $('feedback').textContent='Нет связи с таблицей. Попробуй обновить.';
   }finally{
     if(seq===boardRequest) $('refreshScores').disabled=$('unlist').disabled=false;
+    window.applyGameUpdate?.();
   }
 }
 function openScores(){
@@ -840,5 +846,8 @@ $('unlist').onclick=()=>{
   if(confirm('Освободить ник «'+player.nick+'» и удалить его рекорд? После этого потребуется войти заново.')) scores(true);
 };
 $('boardClose').onclick=()=>board.close();
-board.onclose=()=>document.activeElement?.blur();
+board.onclose=()=>{
+  document.activeElement?.blur();
+  window.applyGameUpdate?.();
+};
 if(location.hash==='#scores') openScores();
