@@ -211,7 +211,7 @@ function checkJet(previous) {
     if(air()<.66) return;
     run.takeoff=air();
     run.jetUntil=run.time+course.jetSeconds;
-    run.jump=run.buffer=run.duck=run.boostAt=0;
+    run.jump=run.buffer=run.duck=run.boostAt=run.flipStart=run.landing=0;
     gestures.reset();
     burst(playerX,road-jumpHeight*run.takeoff-size*.34,'sparkle',22);
     tone(100,820,.54,.07,0,'triangle');
@@ -276,7 +276,7 @@ function start() {
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),viewSpeed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
-    hits:0,scroll:0,nextChime:0,finished:false,celebration:0};
+    hits:0,scroll:0,nextChime:0,finished:false,celebration:0,flipStart:0,landing:0};
   beginLeg(0);
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
@@ -305,11 +305,16 @@ function jump() {
     if (!run.boostAt && elapsed<.43) {
       run.boostAt=Math.max(course.secondTap,elapsed);
       tone(540,1250,.19,.05);
+    } else if (run.boostAt && !run.flipStart && elapsed<=.48) {
+      // The third press changes only the pose, never the second jump's arc.
+      run.flipStart=run.jump;
+      tone(880,1760,.16,.038,0,'triangle');
+      tone(1320,2093,.18,.027,.075);
     } else if (run.jump < .095) run.buffer = .105;
     return;
   }
   run.duck=0;
-  run.boostAt=0;
+  run.boostAt=run.flipStart=run.landing=0;
   run.jump = jumpPeriod;
   run.buffer = 0;
   burst(playerX,road,'dust',5);
@@ -327,7 +332,7 @@ function air() {
 }
 function slide() {
   if(mode!=='run' || !run.life || run.finished || flying() || run.duck>.16) return;
-  run.jump=run.buffer=run.boostAt=0;
+  run.jump=run.buffer=run.boostAt=run.flipStart=run.landing=0;
   run.duck=course.slidePeriod;
   burst(playerX,road,'dust',9);
   tone(360,125,.22,.05);
@@ -359,7 +364,7 @@ function celebrate() {
   gestures.reset();
   run.finished=true;
   run.celebration=.95;
-  run.jump=0;
+  run.jump=run.flipStart=run.landing=0;
   $('message').hidden=true;
   melody([523,659,784,1047,784,1047]);
   if (!reduceMotion) {
@@ -450,7 +455,15 @@ function tick(dt) {
   }
   run.hint-=dt;
   if (run.hint<=0) $('message').hidden=true;
+  run.landing=Math.max(0,run.landing-dt);
   run.jump=Math.max(0,run.jump-dt);
+  if(run.flipStart && !run.jump){
+    run.flipStart=0;
+    run.landing=.13;
+    if(!reduceMotion){
+      for(const side of [-1,1]) burst(playerX+side*size*.29,road,'sparkle',4);
+    }
+  }
   if(run.duck>0) run.duck=Math.max(0,run.duck-dt);
   run.buffer-=dt;
   if (run.buffer>0 && !run.jump) jump();
@@ -689,15 +702,57 @@ function magnetField(x,y) {
   }
   ctx.restore();
 }
+// A ribbon follows the turn. Its tip travels counterclockwise with the
+// dog's nose, then the tail catches up as the paws reach for the ground.
+function flipTrail(turn) {
+  const sweep=Math.sin(Math.PI*turn);
+  if(reduceMotion || sweep<.01) return;
+  const tip=-2*Math.PI*turn-.38;
+  ctx.save();
+  ctx.scale(size,size);
+  ctx.globalAlpha*=Math.min(1,sweep*3);
+  function ribbon(radius,start,length,thickness,color) {
+    ctx.beginPath();
+    for(let i=0;i<=24;i++) {
+      const u=i/24, angle=start+length*u;
+      const r=radius+thickness*Math.sqrt(1-u);
+      ctx.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+    }
+    ctx.arc(0,0,radius,start+length,start,true);
+    ctx.closePath();
+    ctx.fillStyle=color;
+    ctx.fill();
+  }
+  const arc=3.55*sweep;
+  ribbon(.53,tip,arc,.083,'#ff577b');
+  ribbon(.55,tip,arc,.05,'#fff6b0');
+  ribbon(.64,tip+.22,arc*.65,.024,'#ffb51f');
+  ribbon(.48,tip+Math.PI,arc*.56,.03,'#fffde5');
+  star(.57*Math.cos(tip),.57*Math.sin(tip),.12);
+  for(let i=0;i<6;i++) {
+    const a=tip+i*1.04+.45, r=.67+.075*Math.sin(i*4+turn*7);
+    star(r*Math.cos(a),r*Math.sin(a),.045+.03*Math.cos(i*3+turn*10));
+  }
+  ctx.restore();
+}
 function runner() {
   const duck=run.duck>0;
   const jet=flying();
   const t = air();
   const lift = t*jumpHeight;
-  const frame = run.finished || duck ? 2 : run.jump || jet ? 0 : Math.floor(run.step*6)%6;
+  let frame = run.finished || duck || run.landing ? 2 : run.jump || jet ? 0 : Math.floor(run.step*6)%6;
+  let turn=0;
+  if(run.flipStart){
+    // Reserve the first push-off and the last 65 ms for an upright landing.
+    const start=Math.min(.70,run.flipStart);
+    const u=clamp((start-run.jump)/(start-.065),0,1);
+    turn=u*u*(3-2*u);
+    // Extend, pull the back legs in, tuck all four paws, then reach forward.
+    frame=u<.09 ? 0 : u<.22 ? 4 : u<.78 ? 3 : u<.90 ? 2 : 1;
+  }
   const sheet = dog==='monika' ? pictures.run : pictures.pugRun;
   const fw = sheet.width/3, fh = sheet.height/2;
-  const base = road - lift - [20,1,0,4,0,9][frame]*size/fw;
+  const base = road - lift - [20,1,0,4,0,9][run.flipStart?0:frame]*size/fw;
   shadow(playerX,road+size*.019,size*(1.07-.38*t));
   ctx.save();
   if (run.hurt && !reduceMotion && Math.floor(run.hurt*10)%2) ctx.globalAlpha=.52;
@@ -710,12 +765,24 @@ function runner() {
     ctx.translate(playerX,road);
     ctx.scale(1,.8);
     ctx.translate(0,-size*.34);
-  } else ctx.translate(playerX,base-size*.34);
+  } else {
+    ctx.translate(playerX,base);
+    if(run.landing && !reduceMotion){
+      const bend=Math.sin(Math.PI*run.landing/.13);
+      ctx.scale(1+.045*bend,1-.10*bend);
+    }
+    ctx.translate(0,-size*.34);
+  }
   if(jet) {
     ctx.rotate(-.08+(reduceMotion?0:.03*Math.sin(run.time*8)));
     jetFlame();
   }
-  if (run.jump) ctx.rotate(.35*(.5-run.jump/jumpPeriod));
+  if(run.flipStart) flipTrail(turn);
+  if(run.jump){
+    const pitch=.35*(.5-run.jump/jumpPeriod);
+    const spin=reduceMotion ? -.22*Math.sin(Math.PI*turn) : -2*Math.PI*turn;
+    ctx.rotate(pitch+spin);
+  }
   // The pug's last pose extends slightly left of its grid cell.
   const split = dog==='olympus' && frame>=4;
   const sx = split && frame===5 ? 1156 : frame%3*fw;

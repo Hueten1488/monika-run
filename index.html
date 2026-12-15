@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru" data-build="563942c2faf8799d" data-assets="73d2f3b802d4103a">
+<html lang="ru" data-build="e3057333eb09a013" data-assets="73d2f3b802d4103a">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="style.css?v=7b422dad317623f3">
   <script defer src="course.js?v=8d20343f8c7d0dc3"></script>
   <script defer src="gestures.js?v=95c9eb02db7f6c7f"></script>
-  <script defer src="game.js?v=7906a33cbed6afa3"></script>
+  <script defer src="game.js?v=d87d4b93ea08ac38"></script>
   <script defer src="updates.js?v=829d26494a3bf895"></script>
 </head>
 <body>
@@ -21,7 +21,7 @@
   <symbol id="heart" viewBox="0 0 36 34"><path fill="currentColor" stroke="#9c392e" stroke-width="2.4" d="M18 31C16 31 2 21 2 12C2 1 14 0 18 8C22 0 34 1 34 12C34 21 20 31 18 31Z"/><path d="M7 12Q7 9 10 8" class="line" style="stroke:#fff4db"/></symbol>
 </svg>
 <main id="app" data-mode="home">
-  <canvas id="park" aria-label="Дорожка в парке. Прыжок — касание или пробел. Два нажатия — высокий прыжок. Подкат — свайп вниз или стрелка вниз."></canvas>
+  <canvas id="park" aria-label="Дорожка в парке. Прыжок — касание или пробел. Два нажатия — высокий прыжок. Три быстрых нажатия — сальто назад. Подкат — свайп вниз или стрелка вниз."></canvas>
   <header>
     <button id="profile" class="chip" aria-label="Сменить игрока" hidden>
       <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="7" r="5"/><path d="M2 21c0-11 20-11 20 0Z"/></svg>
@@ -78,7 +78,7 @@
       <div id="how">
         <p>10 км · 3 жизни<br>Четыре отрезка по 2,5 км. На каждом темп растёт с каждым метром, затем разгон начинается заново. Последние 300 м — без новых бонусов!</p>
         <p><img src="assets/ball.svg?v=73d2f3b802d4103a" alt=""><span>Касание или пробел — прыжок через мяч, барьер или лужу.</span></p>
-        <p><img src="assets/stack.svg?v=73d2f3b802d4103a" alt=""><span>Перед ящиками быстро нажми дважды, чтобы прыгнуть выше.</span></p>
+        <p><img src="assets/stack.svg?v=73d2f3b802d4103a" alt=""><span>Два нажатия — прыжок через ящики. Три быстрых нажатия — сальто назад!</span></p>
         <p><img src="assets/gate.svg?v=73d2f3b802d4103a" alt=""><span>Ворота — свайп вниз или ↓ для подката.</span></p>
         <p><img src="assets/bee.svg?v=73d2f3b802d4103a" alt=""><span>Под пчелой беги без прыжка.</span></p>
         <p class="tip">Чередуй прыжки и подкаты в связках. Бонусы лови в прыжке!</p>
