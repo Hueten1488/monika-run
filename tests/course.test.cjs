@@ -50,6 +50,26 @@ test('A backflip doubles each new bone independently of the banknote',()=>{
   assert.equal(course.boneValue(run),1);
 });
 
+test('Clean backflips build up to five times, with the banknote applied last',()=>{
+  const run={flipStart:0,flipStreak:0,jumpHit:false,time:2,doubleUntil:0};
+  for(const [index,value] of [2,3,4,5,5,5].entries()){
+    run.flipStart=.56;
+    assert.equal(course.boneValue(run),value);
+    run.doubleUntil=20;
+    assert.equal(course.boneValue(run),2*value);
+    run.flipStreak=course.landedStreak(run);
+    run.flipStart=0;
+    assert.equal(run.flipStreak,index+1);
+    assert.equal(course.boneValue(run),2);
+    run.doubleUntil=0;
+    assert.equal(course.boneValue(run),1);
+  }
+  assert.equal(course.landedStreak(run),0);
+  run.flipStart=.42;
+  run.jumpHit=true;
+  assert.equal(course.landedStreak(run),0);
+});
+
 test('A 30 fps player can score 3000 without flips on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
     const {track:items,bonuses}=generate(seed);

@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="ru" data-build="f2d64590b231f685" data-assets="73d2f3b802d4103a">
+<html lang="ru" data-build="d01b120a6f50b746" data-assets="73d2f3b802d4103a">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg?v=73d2f3b802d4103a">
-  <link rel="stylesheet" href="style.css?v=bb85cae3733b70eb">
-  <script defer src="course.js?v=d8804505d98cc505"></script>
+  <link rel="stylesheet" href="style.css?v=896c4df5a0781a16">
+  <script defer src="course.js?v=60369383e7fc0fab"></script>
   <script defer src="gestures.js?v=95c9eb02db7f6c7f"></script>
-  <script defer src="game.js?v=6f45b662e03823bf"></script>
+  <script defer src="game.js?v=02dbf696d2329db5"></script>
   <script defer src="updates.js?v=829d26494a3bf895"></script>
 </head>
 <body>
@@ -43,6 +43,10 @@
     </div>
   </header>
   <div id="race" hidden>
+    <div id="combo" hidden>
+      Комбо <span id="comboCount">1</span>
+      <span id="comboStars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
     <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="10000" aria-valuenow="0"><div id="progress"></div></div>
     <img src="assets/flag.svg?v=73d2f3b802d4103a" alt="">10 км
     <div id="bonuses">
@@ -76,18 +80,19 @@
       <button class="round" id="close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
       <h2 id="heading"></h2>
       <div id="how">
-        <p>10 км · 3 жизни<br>Четыре отрезка по 2,5 км. На каждом темп растёт с каждым метром, затем разгон начинается заново. Последние 300 м — без новых бонусов!</p>
+        <p>10 км · 3 жизни<br>Каждые 2,5 км разгон начинается заново. Последние 300 м — без новых бонусов!</p>
         <p><img src="assets/ball.svg?v=73d2f3b802d4103a" alt=""><span>Касание или пробел — прыжок через мяч, барьер или лужу.</span></p>
-        <p><img src="assets/stack.svg?v=73d2f3b802d4103a" alt=""><span>Два нажатия — прыжок через ящики. Три быстрых нажатия — сальто назад и косточки ×2 до приземления!</span></p>
+        <p><img src="assets/stack.svg?v=73d2f3b802d4103a" alt=""><span>Два нажатия — прыжок через ящики. Три быстрых нажатия — сальто назад!</span></p>
         <p><img src="assets/gate.svg?v=73d2f3b802d4103a" alt=""><span>Ворота — свайп вниз или ↓ для подката.</span></p>
         <p><img src="assets/bee.svg?v=73d2f3b802d4103a" alt=""><span>Под пчелой беги без прыжка.</span></p>
-        <p class="tip">Чередуй прыжки и подкаты в связках. Бонусы лови в прыжке!</p>
+        <p class="tip">Косточки за сальто подряд<br>×2 → ×3 → ×4 → ×5<br>Множитель действует до приземления. Бег и подкаты сохраняют комбо. Удар или прыжок без сальто обрывает серию.</p>
+        <p class="tip">Бонусы лови в прыжке!</p>
         <p><img src="assets/heart.svg?v=73d2f3b802d4103a" alt=""><span>Сердечко вернёт одну жизнь.</span></p>
         <p><img src="assets/shield.svg?v=73d2f3b802d4103a" alt=""><span>Щит спасёт от одного удара.</span></p>
         <p><img src="assets/clock.svg?v=73d2f3b802d4103a" alt=""><span>Часы замедлят игру вдвое на 10 секунд.</span></p>
         <p><img src="assets/magnet.svg?v=73d2f3b802d4103a" alt=""><span>Магнит притягивает косточки 15 секунд.</span></p>
         <p><img src="assets/jetpack.svg?v=73d2f3b802d4103a" alt=""><span>Джетпак на 5 секунд ускоряет вчетверо и собирает косточки.</span></p>
-        <p><img src="assets/note.svg?v=73d2f3b802d4103a" alt=""><span>Купюра 5 000 ₽ удваивает косточки на 30 секунд. Вместе с сальто — ×4!</span></p>
+        <p><img src="assets/note.svg?v=73d2f3b802d4103a" alt=""><span>Купюра 5 000 ₽ удваивает косточки на 30 секунд. С комбо — до ×10!</span></p>
       </div>
       <div id="result">
         <div id="distance"></div>

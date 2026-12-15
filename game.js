@@ -147,6 +147,13 @@ function updateBonus() {
   $('treats').parentElement.classList.toggle('doubled',value>1);
   $('treatMultiplier').hidden=!(active && run.flipStart);
   $('treatMultiplier').textContent='×'+value;
+  const count=active ? (run.flipStart ? course.landedStreak(run) : run.flipStreak) : 0;
+  $('combo').hidden=!count;
+  if(count){
+    $('comboCount').textContent=count;
+    $('combo').classList.toggle('maxed',count>=4);
+    [...$('comboStars').children].forEach((el,i)=>el.classList.toggle('lit',i<count));
+  }
   if(jet) $('timer').textContent='×4 · '+Math.ceil(run.jetUntil-run.time-1e-8)+' с';
   if(double) $('timer').textContent='×2 · '+Math.min(course.doubleSeconds,Math.ceil(run.doubleUntil-run.time))+' с';
 }
@@ -214,6 +221,8 @@ function checkJet(previous) {
     if(air()<.66) return;
     run.takeoff=air();
     run.jetUntil=run.time+course.jetSeconds;
+    // Taking off interrupts a flip, so it cannot add a clean landing.
+    if(!run.flipStart) run.flipStreak=0;
     run.jump=run.buffer=run.duck=run.boostAt=run.flipStart=run.landing=0;
     gestures.reset();
     burst(playerX,road-jumpHeight*run.takeoff-size*.34,'sparkle',22);
@@ -279,7 +288,8 @@ function start() {
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),viewSpeed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
-    hits:0,scroll:0,nextChime:0,finished:false,celebration:0,flipStart:0,landing:0};
+    hits:0,scroll:0,nextChime:0,finished:false,celebration:0,flipStart:0,landing:0,
+    flipStreak:0,jumpHit:false};
   beginLeg(0);
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
@@ -318,6 +328,7 @@ function jump() {
     return;
   }
   run.duck=0;
+  run.jumpHit=false;
   run.boostAt=run.flipStart=run.landing=0;
   run.jump = jumpPeriod;
   run.buffer = 0;
@@ -336,6 +347,8 @@ function air() {
 }
 function slide() {
   if(mode!=='run' || !run.life || run.finished || flying() || run.duck>.16) return;
+  // Touch starts a jump before the downward swipe is recognized.
+  // Cancelling that jump is neither a failed flip nor a successful one.
   run.jump=run.buffer=run.boostAt=run.flipStart=run.landing=0;
   run.duck=course.slidePeriod;
   updateBonus();
@@ -403,12 +416,15 @@ function splash(item) {
   // Consume the whole obstacle, including both halves of a double puddle.
   item.used = true;
   run.hits++;
+  run.flipStreak=0;
+  run.jumpHit=true;
   if(run.shield==='active') {
     run.shield=run.travel<run.shieldX?'available':'spent';
     burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',24);
     tone(1160,450,.24,.06);
     tone(880,330,.26,.04,.05);
     if(run.hint<=0) message('Щит спас сердечко!',1);
+    updateBonus();
     hud();
     return;
   }
@@ -463,14 +479,19 @@ function tick(dt) {
   run.hint-=dt;
   if (run.hint<=0) $('message').hidden=true;
   run.landing=Math.max(0,run.landing-dt);
+  const wasAirborne=run.jump>0;
   run.jump=Math.max(0,run.jump-dt);
-  if(run.flipStart && !run.jump){
+  if(wasAirborne && !run.jump){
+    // Resolve before any buffered jump. Running on the ground keeps the count.
+    run.flipStreak=course.landedStreak(run);
+    if(run.flipStart){
+      run.landing=.13;
+      if(!reduceMotion){
+        for(const side of [-1,1]) burst(playerX+side*size*.29,road,'sparkle',4);
+      }
+    }
     run.flipStart=0;
     updateBonus();
-    run.landing=.13;
-    if(!reduceMotion){
-      for(const side of [-1,1]) burst(playerX+side*size*.29,road,'sparkle',4);
-    }
   }
   if(run.duck>0) run.duck=Math.max(0,run.duck-dt);
   run.buffer-=dt;
