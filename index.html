@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="ru" data-build="a32bf63109d0f10e" data-assets="73d2f3b802d4103a">
+<html lang="ru" data-build="563942c2faf8799d" data-assets="73d2f3b802d4103a">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg?v=73d2f3b802d4103a">
-  <link rel="stylesheet" href="style.css?v=40fb0cf56244707e">
-  <script defer src="course.js?v=e39ed24ed2e100ca"></script>
+  <link rel="stylesheet" href="style.css?v=7b422dad317623f3">
+  <script defer src="course.js?v=8d20343f8c7d0dc3"></script>
   <script defer src="gestures.js?v=95c9eb02db7f6c7f"></script>
-  <script defer src="game.js?v=c777378126f4cf4b"></script>
+  <script defer src="game.js?v=7906a33cbed6afa3"></script>
   <script defer src="updates.js?v=829d26494a3bf895"></script>
 </head>
 <body>
@@ -43,8 +43,8 @@
     </div>
   </header>
   <div id="race" hidden>
-    <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="2500" aria-valuenow="0"><div id="progress"></div></div>
-    <img src="assets/flag.svg?v=73d2f3b802d4103a" alt="">2 500 м
+    <div id="track" role="progressbar" aria-label="Дистанция" aria-valuemin="0" aria-valuemax="10000" aria-valuenow="0"><div id="progress"></div></div>
+    <img src="assets/flag.svg?v=73d2f3b802d4103a" alt="">10 км
     <div id="bonuses">
       <div id="clockReward" hidden><img src="assets/clock.svg?v=73d2f3b802d4103a" alt="Часы"><span id="clockTimer"></span></div>
       <div id="magnetReward" hidden><img src="assets/magnet.svg?v=73d2f3b802d4103a" alt="Магнит"><span id="magnetTimer"></span></div>
@@ -60,7 +60,7 @@
         <input id="nickname" placeholder="Твой ник" aria-label="Твой ник" aria-describedby="loginNote loginError" enterkeyhint="go" autocapitalize="off" autocomplete="off" maxlength="16" spellcheck="false" required>
         <button class="action" id="enter">Войти</button>
       </div>
-      <p id="loginNote">Этот браузер запомнит твой ник. Новые рекорды автоматически появятся в общей таблице.</p>
+      <p id="loginNote">Ник сохранится в браузере. Рекорды недели публикуются автоматически, победители остаются в истории.</p>
       <p id="loginError" role="status" hidden></p>
       <button type="button" class="link" id="cancelLogin" hidden>Отмена</button>
     </form>
@@ -76,7 +76,7 @@
       <button class="round" id="close" aria-label="Закрыть"><svg><use href="#cross"/></svg></button>
       <h2 id="heading"></h2>
       <div id="how">
-        <p>2 500 м · 3 жизни<br>Каждые 500 м темп растёт. Последние 300 м беги без новых бонусов!</p>
+        <p>10 км · 3 жизни<br>Четыре отрезка по 2,5 км. На каждом темп растёт с каждым метром, затем разгон начинается заново. Последние 300 м — без новых бонусов!</p>
         <p><img src="assets/ball.svg?v=73d2f3b802d4103a" alt=""><span>Касание или пробел — прыжок через мяч, барьер или лужу.</span></p>
         <p><img src="assets/stack.svg?v=73d2f3b802d4103a" alt=""><span>Перед ящиками быстро нажми дважды, чтобы прыгнуть выше.</span></p>
         <p><img src="assets/gate.svg?v=73d2f3b802d4103a" alt=""><span>Ворота — свайп вниз или ↓ для подката.</span></p>
@@ -104,7 +104,13 @@
     <section>
       <button class="round" id="boardClose" aria-label="Закрыть рекорды"><svg><use href="#cross"/></svg></button>
       <h2 id="boardTitle"><img src="assets/cup.svg?v=73d2f3b802d4103a" alt="">Рекорды</h2>
-      <p class="caption" id="rule">На финише побеждает тот, кто собрал больше косточек. До финиша важна дистанция.</p>
+      <div id="boardTabs" role="group" aria-label="Зачёт" hidden>
+        <button id="weekTab" aria-pressed="true" aria-controls="standings">Эта неделя</button>
+        <button id="historyTab" aria-pressed="false" aria-controls="standings">История</button>
+      </div>
+      <p id="weekDates" hidden></p>
+      <p class="caption" id="schedule" hidden>Новая неделя в понедельник в 00:00 по Москве</p>
+      <p class="caption" id="rule">На финише 10 км решают косточки. До финиша — дистанция.</p>
       <p class="caption" id="localBest"></p>
       <ol id="standings" aria-label="Общий зачёт"></ol>
       <p id="feedback" role="status" aria-live="polite"></p>

@@ -168,7 +168,7 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 }
 #race img{width:1.55em}
 #track{position:relative;height:.8em;border:2px solid var(--ink);border-radius:1em;background:#fff3d4;box-shadow:0 1px 2px #813f2e66;flex:1;max-width:400px}
-#track::after{content:"";position:absolute;left:88%;inset-block:0;width:2px;background:var(--ink)}
+#track::after{content:"";position:absolute;left:97%;inset-block:0;width:2px;background:var(--ink)}
 #track.sprint #progress{background:linear-gradient(#ffda42,#ff6121)}
 #progress{border-radius:inherit;height:100%;background:linear-gradient(#ff89a1,#f12a55);width:0}
 #bonuses{margin-left:auto;display:flex;gap:.35em;font-variant-numeric:tabular-nums}
@@ -272,3 +272,20 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
   #how img{width:2em;height:2em}
   #app[data-mode=help] #go{min-width:50%;margin:.5em auto .15em}
 }
+
+#boardTabs{display:flex;gap:.22em;padding:.2em;border-radius:2em;background:#fae3b6;border:2px solid #e6b876;margin:.7em auto}
+#boardTabs button{flex:1;background:transparent;color:var(--ink);border:0;border-radius:2em;font-size:.95em;min-height:42px}
+#boardTabs button[aria-pressed=true]{background:linear-gradient(#ffeb82,#ffb81d);box-shadow:inset 0 0 0 2px #a95a18,0 2px #a95a18}
+#weekDates{margin:.65em 0 .22em}
+#board #schedule{margin:.2em auto .6em;font-size:.85em}
+#standings .period{margin-top:.7em;color:#8f4c20;background:none;border:0;padding:0;justify-content:center;font-size:.91em}
+#standings .period:first-child{margin-top:0}
+#standings .cup{width:1.55em;display:block;margin:auto}
+@media(max-width:370px){
+  #board section{padding-inline:.6em}
+  #standings li{gap:.3em;padding-inline:.25em;font-size:.93em}
+  #boardTabs button{font-size:.9em}
+  #stats{gap:2px}
+  #stats .chip{padding-inline:.35em;font-size:14px}
+}
+#track::before{content:"";position:absolute;inset:0;border-radius:inherit;background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#602c1877 calc(25% - 1px) 25%)}

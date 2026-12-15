@@ -180,6 +180,7 @@ function checkHeart(previous) {
   }
 }
 function checkShield(previous) {
+  if(run.shield==='active') return;
   if(previous<run.shieldX && run.travel>=run.shieldX) {
     if(air()<.66) return;
     run.shield='active';
@@ -256,16 +257,27 @@ function message(text, duration=1.35) {
   $('message').hidden = false;
   run.hint = duration;
 }
+function beginLeg(leg){
+  Object.assign(run,run.bonuses[leg],{
+    leg,doubleUntil:0,warned:false,jetUntil:0,jetWarned:false,
+    magnetUntil:0,magnetWarned:false,shieldWarned:false,
+    heartTaken:false,heartWarned:false,slowLeft:0,clockTaken:false,clockWarned:false
+  });
+  if(run.shield!=='active') run.shield='available';
+  if(leg){
+    updateBonus();
+    message('Отрезок '+(leg+1)+' из '+course.legs+' · Новый разгон!',1.55);
+    melody([784,988,1175]);
+  }
+}
 function start() {
   if (!ready || !player || signingIn) return;
   enableAudio();
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
     hint:0,speed:course.pace(0),viewSpeed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
-    hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,
-    magnetUntil:0,magnetWarned:false,shield:'available',shieldWarned:false,
-    heartTaken:false,heartWarned:false,slowLeft:0,clockTaken:false,clockWarned:false,
-    finished:false,celebration:0};
+    hits:0,scroll:0,nextChime:0,finished:false,celebration:0};
+  beginLeg(0);
   for (let i=0; i<3; i++) addTreat(.64+i*.215,0);
   hud();
   setMode('run');
@@ -273,6 +285,7 @@ function start() {
   message(matchMedia('(pointer:coarse)').matches ? 'Касание — прыжок, свайп вниз — подкат' : 'Прыжок — пробел, подкат — ↓',2.45);
 }
 function end() {
+  rollover();
   const meters=Math.floor(run.meters);
   const treats=run.finished ? run.treats : null;
   run.newBest=course.better(meters,treats,record,bestTreats);
@@ -379,7 +392,7 @@ function splash(item) {
   item.used = true;
   run.hits++;
   if(run.shield==='active') {
-    run.shield='spent';
+    run.shield=run.travel<run.shieldX?'available':'spent';
     burst(playerX,road-air()*jumpHeight-size*.34,'sparkle',24);
     tone(1160,450,.24,.06);
     tone(880,330,.26,.04,.05);
@@ -465,10 +478,8 @@ function tick(dt) {
     if (previous<course.sprint && run.travel>=course.sprint) {
       message('Последние 300 м без новых бонусов!',1.5);
       melody([784,988,1175,1568]);
-    } else if (course.multiplier(previous)!==course.multiplier(run.travel) && run.hint<=0 && !flying()) {
-      const gain=Math.round((course.multiplier(run.travel)-1)*100);
-      message(Math.floor(run.meters)+' м · Скорость +'+gain+'%');
-      melody([784,988,1175]);
+    } else if(course.legAt(run.travel)!==run.leg) {
+      beginLeg(course.legAt(run.travel));
     }
   }
   layoutTrack();
@@ -907,11 +918,44 @@ Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','
 
 // A nickname is reserved by a random browser key. Only the server sees the key.
 // Only scores are seasonal. Keep the saved nick and browser key across resets.
-const season=2;
-const scoreKey=id=>onlineGame ? 'score.s'+season+'.'+id : 'score.'+id;
+const season=3;
+const weekLength=7*86400000;
+const scoreKey=id=>onlineGame ? 'score.s'+season+'.10km.'+id : 'score.10km.'+id;
 const scoreURL='https://monika-run-scores.velvetycoin3.chatgpt.site/api/scores';
 const board=$('board');
-let boardRequest=0;
+let boardRequest=0, historyView=false, activeWeek=0, nextMonday=0, resetTimer;
+const dayLabel=new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',day:'numeric',month:'short',year:'numeric'});
+function period(week){
+  const last=week+6*86400000;
+  return dayLabel.formatRange ? dayLabel.formatRange(week,last) : dayLabel.format(week)+' — '+dayLabel.format(last);
+}
+// Derive the deadline from the server so a phone in another time zone
+// uses the same week, including when a suspended tab wakes up.
+function setWeek(week,now){
+  if(!week || week<activeWeek) return;
+  if(player && player.week<week) {
+    player.week=week;
+    player.pending=false;
+    setBest({meters:0,treats:null,dog});
+    saveProfile(player);
+    if(mode==='end') {
+      $('high').textContent='0 м';
+      syncStatus(player,'Новая неделя! Рейтинг начался заново.');
+    }
+  }
+  activeWeek=week;
+  nextMonday=Date.now()+week+weekLength-now;
+  clearTimeout(resetTimer);
+  resetTimer=setTimeout(rollover,Math.max(1,nextMonday-Date.now()+10));
+}
+function rollover(){
+  if(!nextMonday || Date.now()<nextMonday) return;
+  const now=activeWeek+weekLength+(Date.now()-nextMonday);
+  setWeek(activeWeek+Math.floor((now-activeWeek)/weekLength)*weekLength,now);
+  if(board.open) selectBoard(historyView);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden) rollover()});
+window.addEventListener('pageshow',rollover);
 function boneCount(n) {
   const word=n%100>=11 && n%100<=14 ? 'косточек' :
     n%10===1 ? 'косточка' : n%10>=2 && n%10<=4 ? 'косточки' : 'косточек';
@@ -928,7 +972,7 @@ function setBest(score) {
   $('record').textContent=record+' м';
 }
 function saveProfile(p) {
-  write(scoreKey(p.id),JSON.stringify({best:p.best,pending:p.pending}));
+  write(scoreKey(p.id),JSON.stringify({week:p.week,best:p.best,pending:p.pending}));
 }
 function getKey(id) {
   const name='key.'+id;
@@ -941,16 +985,18 @@ function getKey(id) {
   if (pref(name)!==key) throw Error('storage');
   return key;
 }
-async function request(payload) {
+async function request(payload,archive=false) {
   const stop=new AbortController();
   const timer=setTimeout(()=>stop.abort(),12000);
   try {
-    const result=await fetch(scoreURL,{
+    const result=await fetch(scoreURL+(archive?'?history=1':''),{
       ...(payload?{method:'POST',body:JSON.stringify(payload)}:{}),
       cache:'no-store',credentials:'omit',signal:stop.signal
     });
-    if(!result.ok) throw Error(String(result.status));
-    return await result.json();
+    const data=await result.json();
+    if(!result.ok && data.error!=='week') throw Error(String(result.status));
+    setWeek(data.week,data.now);
+    return data;
   } finally {clearTimeout(timer)}
 }
 function switchProfile(open) {
@@ -1008,9 +1054,9 @@ async function signIn(savedKey=null) {
     let local;
     try{local=JSON.parse(pref(scoreKey(id)))}catch{}
     const best=local?.best;
-    const pending=!!(onlineGame && local?.pending && best &&
+    const pending=!!(onlineGame && local?.week===activeWeek && local.pending && best &&
       course.better(best.meters,best.treats,remote.meters,remote.treats));
-    player={nick:remote?.nick||nick,id,key,pending};
+    player={nick:remote?.nick||nick,id,key,pending,week:activeWeek};
     setBest((pending || !onlineGame ? best : remote) || {meters:0,treats:null,dog});
     saveProfile(player);
     write('lastNick',player.nick);
@@ -1049,7 +1095,17 @@ function syncBest(p) {
     try {
       while(p.pending) {
         const sent=p.best;
-        const data=await request({action:'submit',season,key:p.key,nick:p.nick,...sent});
+        const data=await request({action:'submit',season,week:p.week,key:p.key,nick:p.nick,...sent});
+        if(data.error==='week'){
+          // A fresh run may have superseded a delayed upload while it was in flight.
+          if(p.pending && sent!==p.best) continue;
+          if(data.week<p.week) throw Error('week');
+          p.pending=false;
+          if(player===p && data.player) setBest(data.player);
+          saveProfile(p);
+          syncStatus(p,'Неделя завершена. Начался новый зачёт!');
+          break;
+        }
         if(sent!==p.best) continue;
         if(course.better(sent.meters,sent.treats,data.player.meters,data.player.treats)) throw Error('stale');
         if(player===p) setBest(data.player);
@@ -1067,7 +1123,7 @@ function syncBest(p) {
   })();
   return p.sending;
 }
-window.addEventListener('online',()=>{if(board.open) scores(); else syncBest(player)});
+window.addEventListener('online',()=>{rollover();if(board.open) scores(); else syncBest(player)});
 
 function entry(tag,cls,value) {
   const el=document.createElement(tag);
@@ -1078,7 +1134,13 @@ function entry(tag,cls,value) {
 function showScores(rows){
   const list=$('standings');
   const mine=rows.find(r=>r.mine);
-  const items=rows.map(r=>{
+  const items=[];
+  let lastWeek;
+  for(const r of rows){
+    if(historyView && lastWeek!==r.week){
+      items.push(entry('li','period',period(r.week)));
+      lastWeek=r.week;
+    }
     const row=entry('li',r.mine?'mine':'','');
     const name=entry('span','name',r.nick);
     name.append(entry('small','',dogs[r.dog]+(r.mine?' · ты':'')));
@@ -1091,12 +1153,25 @@ function showScores(rows){
       bones.prepend(icon);
       points.append(bones);
     }
-    row.append(entry('span','place',r.place),entry('span','portrait '+r.dog,''),name,points);
-    return row;
-  });
+    const place=entry('span','place',r.place || '');
+    if(historyView) {
+      const cup=$('boardTitle').querySelector('img').cloneNode();
+      cup.className='cup';
+      cup.alt='Первое место';
+      place.append(cup);
+    }
+    row.append(place,entry('span','portrait '+r.dog,''),name,points);
+    items.push(row);
+  }
   const oldTop=list.scrollTop;
   list.replaceChildren(...items);
   list.scrollTop=oldTop;
+  if(historyView){
+    $('feedback').textContent=rows.length?'':'После первой недели с забегами здесь появятся победители.';
+    return;
+  }
+  $('weekDates').textContent=period(activeWeek);
+  $('localBest').textContent=record?'Твой рекорд недели · '+scoreText(player.best)+' · '+dogs[bestDog]:'';
   $('feedback').textContent=player?.pending?'Рекорд ждёт отправки. Нажми «Обновить».':
     mine ? 'Твоё место — '+mine.place+' · '+scoreText(mine):
     !rows.length?'Пока нет результатов. Открой счёт!':'';
@@ -1105,14 +1180,16 @@ function showScores(rows){
 }
 async function scores(remove=false){
   const seq=++boardRequest;
+  if(remove) $('weekTab').disabled=$('historyTab').disabled=true;
+  const archive=historyView && !remove;
   const p=player;
   $('refreshScores').disabled=$('unlist').disabled=true;
   $('feedback').textContent='Загружаем рекорды…';
   try {
     if(remove) await p.sending;
-    else await syncBest(p);
+    else if(!archive) await syncBest(p);
     if(seq!==boardRequest) return;
-    const result=await request(p ? {action:remove?'remove':'mine',key:p.key} : null);
+    const result=await request(!archive && p ? {action:remove?'remove':'mine',key:p.key} : null,archive);
     if(remove && p===player){
       p.pending=false;
       saveProfile(p);
@@ -1129,11 +1206,28 @@ async function scores(remove=false){
   }catch{
     if(seq===boardRequest) $('feedback').textContent='Нет связи с таблицей. Попробуй обновить.';
   }finally{
+    if(remove) $('weekTab').disabled=$('historyTab').disabled=false;
     if(seq===boardRequest) $('refreshScores').disabled=$('unlist').disabled=false;
     window.applyGameUpdate?.();
   }
 }
+function selectBoard(archive){
+  historyView=archive;
+  $('weekTab').setAttribute('aria-pressed',String(!archive));
+  $('historyTab').setAttribute('aria-pressed',String(archive));
+  $('weekDates').hidden=$('rule').hidden=$('localBest').hidden=archive;
+  $('weekDates').textContent=activeWeek?period(activeWeek):'';
+  $('localBest').textContent='';
+  $('schedule').textContent=archive?'Победители прошлых недель':'Каждый понедельник в 00:00 по Москве — новый зачёт';
+  $('standings').setAttribute('aria-label',archive?'Победители прошлых недель':'Рекорды недели');
+  $('standings').replaceChildren();
+  $('unlist').hidden=true;
+  scores();
+}
+$('weekTab').onclick=()=>selectBoard(false);
+$('historyTab').onclick=()=>selectBoard(true);
 function openScores(){
+  rollover();
   $('localBest').textContent=record?'Личный рекорд · '+scoreText(player.best)+' · '+dogs[bestDog]:'';
   $('standings').replaceChildren();
   $('unlist').hidden=true;
@@ -1146,12 +1240,13 @@ function openScores(){
     $('feedback').replaceChildren(link);
     return;
   }
-  scores();
+  $('boardTabs').hidden=$('schedule').hidden=false;
+  selectBoard(false);
 }
 $('best').onclick=$('openBoard').onclick=openScores;
 $('refreshScores').onclick=()=>scores();
 $('unlist').onclick=()=>{
-  if(confirm('Освободить ник «'+player.nick+'» и удалить его рекорд? После этого потребуется войти заново.')) scores(true);
+  if(confirm('Освободить ник «'+player.nick+'» и удалить рекорд этой недели? Прошлые победы останутся в истории.')) scores(true);
 };
 $('boardClose').onclick=()=>board.close();
 board.onclose=()=>{

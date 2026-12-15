@@ -34,9 +34,10 @@ test('A second tap adds height only after the kick and always lands on time',()=
   assert.equal(height(jumpPeriod-.3,.35),height(jumpPeriod-.3));
 });
 
-test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 courses',()=>{
+test('A 30 fps player can clear every hitbox and collect all 3000 bones on 200 courses',()=>{
   for(let seed=1;seed<=200;seed++){
-    const {track:items,noteX}=generate(seed);
+    const {track:items,bonuses}=generate(seed);
+    let index=0;
     const bones=[.64,.855,1.07].map(x=>({x,y:0}));
     for(const item of items) {
       for(let i=0;i<item.count;i++) bones.push(course.trail(item,i));
@@ -44,7 +45,7 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
     let remaining=0,duck=0,boost=0,travel=0,action=0,obstacle=0,bone=0;
     let noteJump=false,expires=0,ticks=0,extra=0;
     for(let frame=0;travel<course.finish;frame++){
-      if(!noteJump && course.timeAt(noteX)-course.timeAt(travel)<=course.jumpPeriod/2+1/60){
+      if(index<bonuses.length && !noteJump && course.timeAt(bonuses[index].noteX)-course.timeAt(travel)<=course.jumpPeriod/2+1/60){
         assert.equal(remaining,0);
         remaining=course.jumpPeriod;
         duck=boost=0;
@@ -73,7 +74,9 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
         travel+=speed/120;
         const lift=course.height(remaining,boost);
         ticks++;
-        if(!expires && travel>=noteX) {
+        if(index<bonuses.length && travel>=bonuses[index].noteX) {
+          index++;
+          noteJump=false;
           assert.ok(lift>=.66);
           expires=ticks+120*course.doubleSeconds;
         }
@@ -88,12 +91,12 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
           if(ticks<expires) extra++;
         }
       }
-      assert.ok(frame<4000);
+      assert.ok(frame<14000);
     }
     assert.equal(obstacle,items.length);
-    assert.equal(bone,600);
-    assert.equal(extra,150);
-    assert.equal(bone+extra,750);
+    assert.equal(bone,2400);
+    assert.equal(extra,600);
+    assert.equal(bone+extra,3000);
   }
 });
 
@@ -108,10 +111,15 @@ test('The course accelerates and requires tighter timing at the end',()=>{
   }
 });
 
+function firstLeg(seed){
+  const {track,bonuses}=generate(seed);
+  return {track:track.filter(item=>item.x<course.length),...bonuses[0]};
+}
+
 test('Note varies between runs without blocking a lesson or changing the 600 bones',()=>{
   const locations=new Set();
   for(let seed=0;seed<500;seed++){
-    const {track,noteX}=generate(seed);
+    const {track,noteX}=firstLeg(seed);
     locations.add(Math.floor(noteX*10));
     assert.ok(noteX>=35 && noteX<=170);
     assert.equal(track.filter(item=>item.introduction).length,6);
@@ -126,12 +134,12 @@ test('Note varies between runs without blocking a lesson or changing the 600 bon
 
 test('Treats only improve a personal best at the finish',()=>{
   assert.equal(course.better(1400,200,1400,100),false);
-  assert.equal(course.better(2499,600,2500,10),false);
-  assert.equal(course.better(2500,0,2499,500),true);
-  assert.equal(course.better(2500,450,2500,null),true);
-  assert.equal(course.better(2500,500,2500,499),true);
-  assert.equal(course.better(2500,500,2500,500),false);
-  assert.equal(course.better(2500,499,2500,500),false);
+  assert.equal(course.better(9999,600,10000,10),false);
+  assert.equal(course.better(10000,0,9999,500),true);
+  assert.equal(course.better(10000,450,10000,null),true);
+  assert.equal(course.better(10000,500,10000,499),true);
+  assert.equal(course.better(10000,500,10000,500),false);
+  assert.equal(course.better(10000,499,10000,500),false);
 });
 
 test('Random five-second jet flights have clear landings and never overlap the banknote bonus',()=>{
@@ -140,7 +148,7 @@ test('Random five-second jet flights have clear landings and never overlap the b
   assert.equal(course.jetSpeed,4);
   let before=0;
   for(let seed=1;seed<=500;seed++){
-    const {track,noteX,jetX}=generate(seed);
+    const {track,noteX,jetX}=firstLeg(seed);
     locations.add(Math.floor(jetX*10));
     let landing=jetX,expiry=noteX;
     for(let i=0;i<5*120;i++) landing+=course.pace(landing)*4/120;
@@ -159,7 +167,7 @@ test('A random magnet lasts 15 seconds, can double bones and never wastes flight
   assert.equal(course.magnetSeconds,15);
   let overlaps=0;
   for(let seed=1;seed<=500;seed++){
-    const {track,magnetX,noteX,jetX}=generate(seed);
+    const {track,magnetX,noteX,jetX}=firstLeg(seed);
     locations.add(Math.floor(magnetX*10));
     assert.ok(magnetX>=35);
     assert.ok(track.every(item=>Math.abs(item.t-course.timeAt(magnetX))>1));
@@ -178,7 +186,7 @@ test('A random magnet lasts 15 seconds, can double bones and never wastes flight
 test('Shield and heart can be jumped for separately, away from lessons and flights',()=>{
   const shields=new Set(), hearts=new Set();
   for(let seed=1;seed<=500;seed++){
-    const {track,shieldX,heartX,noteX,magnetX,jetX}=generate(seed);
+    const {track,shieldX,heartX,noteX,magnetX,jetX}=firstLeg(seed);
     shields.add(Math.floor(shieldX));
     hearts.add(Math.floor(heartX));
     let landing=jetX;
@@ -215,7 +223,7 @@ test('Clocks last ten active seconds at half speed and finish cleanly within a f
 test('A random clock has a clear jump and a full window apart from timed bonuses',()=>{
   const locations=new Set();
   for(let seed=1;seed<=1000;seed++){
-    const {track,clockX,jetX,noteX,magnetX,heartX,shieldX}=generate(seed);
+    const {track,clockX,jetX,noteX,magnetX,heartX,shieldX}=firstLeg(seed);
     locations.add(Math.floor(clockX*10));
     function after(x,seconds) {
       for(let i=0;i<seconds*120;i++) x+=course.pace(x)/120;
@@ -232,31 +240,45 @@ test('A random clock has a clear jump and a full window apart from timed bonuses
   assert.ok(locations.size>100);
 });
 
-test('Five 500 m stages accelerate against the original pace',()=>{
-  for(let x=0;x<=250;x+=.25) {
-    const old=1.04+.56*Math.min(1,x/33)+.94*x/250;
-    const gain=[1.10,1.20,1.30,1.45,1.60][Math.min(4,Math.floor(x/50))];
-    assert.ok(Math.abs(course.pace(x)-old*gain)<1e-10);
+test('Four continuous speed ramps, resetting after every 2500 m',()=>{
+  assert.equal(course.finish,1000);
+  assert.equal(course.sprint,970);
+  assert.equal(course.better(2500,750,2500,500),false);
+  for(let m=1;m<=10000;m++){
+    const current=course.pace(m/10), previous=course.pace((m-1)/10);
+    if(m%2500===0 && m<10000) assert.equal(current,course.pace(0));
+    else assert.ok(current>previous);
   }
+  assert.ok(Math.abs(course.pace(1000)-4.064)<1e-8);
 });
 
-test('Fast combinations and a continuous last 300 m with no new pickups',()=>{
+test('All four legs have six random bonuses, 750 possible bones and a clear sprint',()=>{
   for(let seed=1;seed<=500;seed++){
-    const {track,noteX,jetX,clockX,heartX,shieldX,magnetX}=generate(seed);
-    assert.ok([noteX,jetX,clockX,heartX,shieldX,magnetX].every(x=>x>0 && x<220));
-    const final=track.filter(o=>o.x>=220);
-    assert.equal(final.length,8);
-    const outsideFlight=track.filter(o=>o.x<220 && o.combo &&
-      (o.x<jetX || o.t>course.timeAt(jetX)+course.jetSeconds*course.jetSpeed));
-    assert.ok(outsideFlight.length>=6);
-    for(const [x,duration] of [[jetX,20],[clockX,5],[magnetX,15]]) {
-      assert.ok(course.timeAt(x)+duration<course.timeAt(220));
-    }
-    assert.ok(final.every(o=>o.combo && o.kind!=='bee'));
-    assert.ok(final.some((o,i)=>o.kind==='gate' && final[i+1]?.kind==='stack'));
-    for(let i=1;i<final.length;i++){
-      const gap=course.timeAt(final[i].x)-course.timeAt(final[i-1].x);
-      assert.ok(Math.abs(gap-.92)<1e-8);
+    const {track,bonuses}=generate(seed);
+    assert.equal(bonuses.length,4);
+    for(const [leg,items] of bonuses.entries()){
+      const start=leg*250, end=start+250;
+      assert.equal(Object.keys(items).length,6);
+      assert.ok(Object.values(items).every(x=>x>start && x<end-30));
+      const {noteX,jetX,clockX,magnetX}=items;
+      const part=track.filter(o=>o.x>=start && o.x<end);
+      const note=course.timeAt(noteX);
+      assert.equal(part.reduce((sum,o)=>sum+o.count,leg===0?3:0),600);
+      assert.equal(part.filter(o=>o.t>note && o.t<note+30).reduce((sum,o)=>sum+o.count,0),150);
+      const final=part.filter(o=>o.x>=end-30);
+      assert.equal(final.length,8);
+      const outsideFlight=part.filter(o=>o.x<end-30 && o.combo &&
+        (o.x<jetX || o.t>course.timeAt(jetX)+course.jetSeconds*course.jetSpeed));
+      assert.ok(outsideFlight.length>=6);
+      for(const [x,duration] of [[jetX,20],[clockX,5],[magnetX,15]]) {
+        assert.ok(course.timeAt(x)+duration<course.timeAt(end-30));
+      }
+      assert.ok(final.every(o=>o.combo && o.kind!=='bee'));
+      assert.ok(final.some((o,i)=>o.kind==='gate' && final[i+1]?.kind==='stack'));
+      for(let i=1;i<final.length;i++){
+        const gap=course.timeAt(final[i].x)-course.timeAt(final[i-1].x);
+        assert.ok(Math.abs(gap-.92)<1e-8);
+      }
     }
   }
 });

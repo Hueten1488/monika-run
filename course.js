@@ -2,13 +2,14 @@
 
 // World units are 10 m. Obstacle widths and jump windows are measured in seconds.
 const course = (() => {
-  const finish=250, jumpPeriod=.82, slidePeriod=.66, secondTap=.18;
-  const slope=.94/finish;
-  const sprint=finish-30;
-  const gains=[1.10,1.20,1.30,1.45,1.60];
-  const multiplier=x=>gains[Math.min(4,Math.floor(x/50))];
-  const pace=x=>(1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish))*multiplier(x);
-  const doubleSeconds=30, totalTreats=600, doubleTreats=150;
+  const length=250, legs=4, finish=length*legs, sprint=finish-30;
+  const jumpPeriod=.82, slidePeriod=.66, secondTap=.18;
+  // Each leg ramps continuously from the old starting speed to its maximum.
+  const initial=1.144, peak=4.064, slope=(peak-initial)/length;
+  const legAt=x=>Math.min(legs-1,Math.floor(x/length));
+  const pace=x=>initial+slope*(x-length*legAt(x));
+  const doubleSeconds=30, treatsPerLeg=600, doubleTreats=150;
+  const totalTreats=treatsPerLeg*legs;
   const jetSeconds=5, jetSpeed=4;
   const magnetSeconds=15;
   const clockSeconds=10, clockSpeed=.5;
@@ -18,24 +19,17 @@ const course = (() => {
     const left=remaining-slowed;
     return {dt:dt-slowed*(1-clockSpeed),left:left<1e-8 ? 0 : left};
   }
-  // Plan in seconds of running, so a change of speed cannot stretch a jump
-  // across a second obstacle. Each band has linear acceleration in position.
-  const bands=[];
-  for(const x of [0,33,50,100,150,200]){
-    const last=bands[bands.length-1];
-    const t=last ? last.t+Math.log1p(last.k*(x-last.x)/last.v)/last.k : 0;
-    bands.push({x,t,v:pace(x),k:(slope+(x<33 ? .56/33 : 0))*multiplier(x)});
-  }
-  bands.reverse();
+  // Analytic travel time for dx/dt = initial + slope*x within each leg.
+  const legSeconds=Math.log(peak/initial)/slope;
   function timeAt(x){
-    const b=bands.find(b=>x>=b.x);
-    return b.t+Math.log1p(b.k*(x-b.x)/b.v)/b.k;
+    const leg=legAt(x);
+    return leg*legSeconds+Math.log1p(slope*(x-leg*length)/initial)/slope;
   }
   function positionAt(t) {
-    const b=bands.find(b=>t>=b.t);
-    return b.x+b.v*Math.expm1(b.k*(t-b.t))/b.k;
+    const leg=Math.min(legs-1,Math.floor(t/legSeconds));
+    return leg*length+initial*Math.expm1(slope*(t-leg*legSeconds))/slope;
   }
-  const sprintTime=timeAt(sprint), finishTime=timeAt(finish);
+  const sprintTime=timeAt(length-30), finishTime=legSeconds;
   const sprintGap=.92, sprintFirst=sprintTime+.50;
   const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
   function height(remaining,boostAt=0) {
@@ -83,7 +77,7 @@ const course = (() => {
   for(let t=sprintFirst+sprintGap/2;t<finishTime-.6;t+=sprintGap) {
     if(flightsFor(t-doubleSeconds).length) notes.push(t-doubleSeconds);
   }
-  function layout(rng=Math.random) {
+  function planLeg(rng,leg) {
     const pick=list=>list[Math.floor(rng()*list.length)];
     const note=pick(notes), expiry=note+doubleSeconds;
     const jet=pick(flightsFor(note)), landing=jet+flight;
@@ -138,9 +132,24 @@ const course = (() => {
     final.forEach((kind,i)=>add(sprintFirst+i*sprintGap,kind,true));
     const inside=item=>item.t>note && item.t<expiry;
     distribute(track.filter(inside),doubleTreats);
-    distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
+    distribute(track.filter(item=>!inside(item)),treatsPerLeg-(leg===0?3:0)-doubleTreats);
     return {track,noteX:positionAt(note),jetX:positionAt(jet),magnetX:positionAt(magnet),
       shieldX:positionAt(shield),heartX:positionAt(heart),clockX:positionAt(clock)};
+  }
+  function layout(rng=Math.random){
+    const track=[],bonuses=[];
+    for(let leg=0;leg<legs;leg++){
+      const {track:part,...pickups}=planLeg(rng,leg);
+      for(const item of part){
+        item.x+=leg*length;
+        item.t+=leg*legSeconds;
+        if(leg) item.introduction=false;
+        track.push(item);
+      }
+      for(const key of Object.keys(pickups)) pickups[key]+=leg*length;
+      bonuses.push(pickups);
+    }
+    return {track,bonuses};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -162,7 +171,7 @@ const course = (() => {
   function canCollect(seconds,liftDifference) {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
-  return {finish,sprint,multiplier,timeAt,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
+  return {finish,sprint,length,legs,legAt,timeAt,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
     jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;
