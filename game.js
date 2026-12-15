@@ -906,6 +906,9 @@ Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','
 });
 
 // A nickname is reserved by a random browser key. Only the server sees the key.
+// Only scores are seasonal. Keep the saved nick and browser key across resets.
+const season=2;
+const scoreKey=id=>onlineGame ? 'score.s'+season+'.'+id : 'score.'+id;
 const scoreURL='https://monika-run-scores.velvetycoin3.chatgpt.site/api/scores';
 const board=$('board');
 let boardRequest=0;
@@ -925,7 +928,7 @@ function setBest(score) {
   $('record').textContent=record+' м';
 }
 function saveProfile(p) {
-  write('score.'+p.id,JSON.stringify({best:p.best,pending:p.pending}));
+  write(scoreKey(p.id),JSON.stringify({best:p.best,pending:p.pending}));
 }
 function getKey(id) {
   const name='key.'+id;
@@ -959,40 +962,20 @@ function switchProfile(open) {
   $('cancelLogin').hidden=!player;
   $('nickname').value=player?.nick || pref('lastNick') || '';
   $('who').textContent=player?.nick || '';
-  $('importBest').checked=false;
-  updatePrevious();
   setMode('home');
   if (ready) draw();
 }
-// Before profiles, one best was kept per browser. Never publish it under a
-// newly entered name without asking which player should receive it.
-const previousMeters=read('best');
-const previousDog=dogPref('bestDog');
-let previousOwner='';
-function updatePrevious(){
-  const id=$('nickname').value.trim().normalize('NFC').toLowerCase();
-  $('previous').hidden=!onlineGame || !Number.isInteger(previousMeters) ||
-    previousMeters<40 || previousMeters>course.finish*10 || previousMeters<=read('imported') ||
-    (!!previousOwner && id!==previousOwner);
-  if($('previous').hidden) $('importBest').checked=false;
-  $('previousText').textContent='Перенести в рейтинг прошлый рекорд · '+previousMeters+' м · '+dogs[previousDog];
-}
-$('nickname').addEventListener('input',updatePrevious);
+// Recover pre-login identities even when their old scores are no longer ranked.
 async function restoreOldKey(){
-  // Recognize a nickname already published before the login screen existed.
   const key=pref('playerKey');
-  if (!onlineGame || !key || (pref('migrated') && previousMeters<=read('imported'))) return;
-  const {rows}=await request({action:'mine',key});
-  const old=rows.find(row=>row.mine);
+  if (!onlineGame || !key || pref('migrated')) return;
+  const {player:old}=await request({action:'profile',key});
   if(old) {
-    previousOwner=old.nick.toLowerCase();
-    write('key.'+previousOwner,key);
-    if(old.meters>=previousMeters) write('imported',previousMeters);
+    write('key.'+old.nick.toLowerCase(),key);
     if(!pref('lastNick')) write('lastNick',old.nick);
     if(!$('nickname').value && !player) $('nickname').value=old.nick;
   }
   write('migrated',1);
-  updatePrevious();
 }
 function loginError(text){
   $('loginError').textContent=text;
@@ -1010,14 +993,11 @@ async function signIn(savedKey=null) {
   $('loginError').hidden=true;
   $('login').hidden=!!savedKey;
   $('resuming').hidden=!savedKey;
-  $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=true;
+  $('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=true;
   $('enter').textContent='Входим…';
   try {
     if(await oldKey===false) await restoreOldKey();
-    const importing=!savedKey && !$('previous').hidden && $('importBest').checked;
-    // Keep an old tab and the updated page on the same identity after a failed upload.
-    const carryKey=importing && !previousOwner && !pref('key.'+id) && pref('playerKey');
-    const key=savedKey || carryKey || getKey(id);
+    const key=savedKey || getKey(id);
     const action=savedKey?'resume':'login';
     const remote=onlineGame ? (await request({action,key,nick})).player : null;
     if(onlineGame && !remote) {
@@ -1025,20 +1005,14 @@ async function signIn(savedKey=null) {
       loginError('Профиль не найден. Введи ник, чтобы войти.');
       return;
     }
-    if(carryKey) write('key.'+id,key);
     let local;
-    try{local=JSON.parse(pref('score.'+id))}catch{}
+    try{local=JSON.parse(pref(scoreKey(id)))}catch{}
     const best=local?.best;
     const pending=!!(onlineGame && local?.pending && best &&
       course.better(best.meters,best.treats,remote.meters,remote.treats));
     player={nick:remote?.nick||nick,id,key,pending};
     setBest((pending || !onlineGame ? best : remote) || {meters:0,treats:null,dog});
-    if(importing && previousMeters>record){
-      setBest({meters:previousMeters,treats:null,dog:previousDog});
-      player.pending=true;
-    }
     saveProfile(player);
-    if(importing) write('imported',previousMeters);
     write('lastNick',player.nick);
     switchProfile(false);
     if (player.pending) syncBest(player);
@@ -1049,7 +1023,7 @@ async function signIn(savedKey=null) {
   } finally {
     $('resuming').hidden=true;
     $('login').hidden=!signingIn;
-    $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
+    $('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
     $('enter').textContent='Войти';
     window.applyGameUpdate?.();
   }
@@ -1075,10 +1049,7 @@ function syncBest(p) {
     try {
       while(p.pending) {
         const sent=p.best;
-        const payload={action:'submit',key:p.key,nick:p.nick,...sent};
-        // A pre-profile finish had no bone count. Preserve that distinction.
-        if(sent.meters===course.finish*10 && sent.treats==null) delete payload.treats;
-        const data=await request(payload);
+        const data=await request({action:'submit',season,key:p.key,nick:p.nick,...sent});
         if(sent!==p.best) continue;
         if(course.better(sent.meters,sent.treats,data.player.meters,data.player.treats)) throw Error('stale');
         if(player===p) setBest(data.player);

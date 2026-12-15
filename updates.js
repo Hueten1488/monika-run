@@ -18,9 +18,7 @@
       sessionStorage.removeItem(storageKey);
       if(state?.token===restored) {
         $('nickname').value=state.nick;
-        updatePrevious();
-        $('importBest').checked=state.importBest;
-        if(!state.signedIn && (state.nick!==pref('lastNick') || state.importBest)) {
+        if(!state.signedIn && state.nick!==pref('lastNick')) {
           $('login').dataset.draft='1';
         }
       }
@@ -38,7 +36,7 @@
     try {
       const signedIn=!!player && !signingIn;
       const nick=signedIn ? player.nick : $('nickname').value;
-      sessionStorage.setItem(storageKey,JSON.stringify({token,nick,signedIn,importBest:$('importBest').checked}));
+      sessionStorage.setItem(storageKey,JSON.stringify({token,nick,signedIn}));
     } catch { /* Storage restrictions should not pin a browser to an old build. */ }
     replacing=true;
     location.replace(dest);
