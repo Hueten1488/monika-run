@@ -191,3 +191,40 @@ test('Shield and heart can be jumped for separately, away from lessons and fligh
   }
   assert.ok(shields.size>100 && hearts.size>100);
 });
+
+test('Clocks last ten active seconds at half speed and finish cleanly within a frame',()=>{
+  assert.equal(course.clockSeconds,10);
+  assert.equal(course.clockSpeed,.5);
+  for(const fps of [30,60,120,144]) {
+    let left=course.clockSeconds, simulated=0;
+    for(let i=0;i<fps*10;i++){
+      const step=course.clockStep(1/fps,left);
+      simulated+=step.dt;
+      left=step.left;
+    }
+    assert.equal(left,0);
+    assert.ok(Math.abs(simulated-5)<1e-8);
+  }
+  assert.ok(Math.abs(course.clockStep(.01,.004).dt-.008)<1e-10);
+  assert.equal(course.clockStep(.01,0).dt,.01);
+});
+
+test('A random clock has a clear jump and a full window apart from timed bonuses',()=>{
+  const locations=new Set();
+  for(let seed=1;seed<=1000;seed++){
+    const {track,clockX,jetX,noteX,magnetX,heartX,shieldX}=generate(seed);
+    locations.add(Math.floor(clockX));
+    function after(x,seconds) {
+      for(let i=0;i<seconds*120;i++) x+=course.pace(x)/120;
+      return x;
+    }
+    const end=after(clockX,5);
+    assert.ok(end<course.finish);
+    for(const [x,seconds] of [[jetX,20],[noteX,30],[magnetX,15]]) {
+      assert.ok(end<x || clockX>after(x,seconds));
+    }
+    assert.ok(track.every(item=>Math.abs(item.x-clockX)>course.pace(clockX)*(item.introduction?1.8:1.1)));
+    assert.ok([heartX,shieldX].every(x=>Math.abs(x-clockX)>2.5*course.pace(clockX)));
+  }
+  assert.ok(locations.size>100);
+});

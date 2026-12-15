@@ -8,6 +8,13 @@ const course = (() => {
   const doubleSeconds=30, totalTreats=600, doubleTreats=150;
   const jetSeconds=5, jetSpeed=4;
   const magnetSeconds=15;
+  const clockSeconds=10, clockSpeed=.5;
+  // Count down in real play time, but scale the whole simulation together.
+  function clockStep(dt,remaining){
+    const slowed=Math.min(dt,remaining);
+    const left=remaining-slowed;
+    return {dt:dt-slowed*(1-clockSpeed),left:left<1e-8 ? 0 : left};
+  }
   // After 330 m speed is linear in position. Solve dx/dt = pace(x).
   const advance=(x,seconds)=>x+pace(x)*Math.expm1(slope*seconds)/slope;
   const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
@@ -85,15 +92,30 @@ const course = (() => {
     });
     const magnetX=magnets[Math.floor(rng()*magnets.length)].x;
     const magnetEnd=advance(magnetX,magnetSeconds);
+    // Sample every 5 m so even short gaps between timed bonuses are usable.
+    // Ten seconds at half speed cover five seconds of the regular course.
+    const clocks=[];
+    for(let x=35;x<finish;x+=.5) {
+      const end=advance(x,clockSeconds*clockSpeed);
+      if(end>finish-.5*pace(finish)) break;
+      if(intros.some(item=>Math.abs(x-item.x)<2.2*pace(x))) continue;
+      if(end>=jetX-.25*pace(jetX) && x<=landing+2.6*pace(landing)) continue;
+      if(end>=noteX-.25*pace(noteX) && x<=expiryX+.25*pace(expiryX)) continue;
+      if(end>=magnetX-.25*pace(magnetX) && x<=magnetEnd+.25*pace(magnetEnd)) continue;
+      clocks.push(x);
+    }
+    const clockX=clocks[Math.floor(rng()*clocks.length)];
     // Both defensive pickups need a clear jump outside the flight and other prompts.
     const spots=obstacles.filter(({x})=>x>=35 && x<=210 &&
       intros.every(item=>Math.abs(x-item.x)>3*pace(x)) &&
+      Math.abs(x-clockX)>3*pace(clockX) &&
       Math.abs(x-noteX)>3*pace(noteX) && Math.abs(x-magnetX)>3*pace(magnetX) &&
       (x<jetX-3*pace(jetX) || x>landing+3*pace(landing)));
     const shieldX=spots[Math.floor(rng()*spots.length)].x;
     const hearts=spots.filter(({x})=>Math.abs(x-shieldX)>3*pace(shieldX));
     const heartX=hearts[Math.floor(rng()*hearts.length)].x;
     const track=obstacles.filter(({x})=>Math.abs(x-noteX)>1.1*pace(noteX) &&
+      Math.abs(x-clockX)>1.1*pace(clockX) &&
       Math.abs(x-shieldX)>1.1*pace(shieldX) && Math.abs(x-heartX)>1.1*pace(heartX) &&
       Math.abs(x-expiryX)>.54*pace(expiryX) &&
       Math.abs(x-magnetX)>1.1*pace(magnetX) && Math.abs(x-magnetEnd)>.54*pace(magnetEnd) &&
@@ -101,7 +123,7 @@ const course = (() => {
     const inside=item=>item.x>noteX && item.x<expiryX;
     distribute(track.filter(inside),doubleTreats);
     distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
-    return {track,noteX,jetX,magnetX,shieldX,heartX};
+    return {track,noteX,jetX,magnetX,shieldX,heartX,clockX};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -123,6 +145,7 @@ const course = (() => {
   function canCollect(seconds,liftDifference) {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
-  return {finish,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
+  return {finish,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
+    jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;
