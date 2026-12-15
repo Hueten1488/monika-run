@@ -20,7 +20,9 @@
         $('nickname').value=state.nick;
         updatePrevious();
         $('importBest').checked=state.importBest;
-        if(state.signedIn && pref('key.'+state.nick.toLowerCase())) $('login').requestSubmit();
+        if(!state.signedIn && (state.nick!==pref('lastNick') || state.importBest)) {
+          $('login').dataset.draft='1';
+        }
       }
     } catch { /* The ordinary sign-in screen also works without session storage. */ }
   }

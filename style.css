@@ -191,6 +191,7 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 #profile svg{color:#d82e54;flex:none}
 #who{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .signing header{justify-content:flex-end}
+#resuming{position:absolute;left:50%;top:61%;translate:-50% -50%;width:max-content}
 #login{
   pointer-events:auto;position:absolute;left:50%;top:61%;translate:-50% -50%;
   font-size:clamp(16px,2.1vmin,22px);width:min(39vw,460px);
@@ -219,6 +220,7 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 }
 @media(max-aspect-ratio:118/100){
   .signing h1{width:min(84vw,51vh);top:max(10%,calc(max(env(safe-area-inset-top),var(--gap)) + var(--unit) + 6px))}
+  #resuming{top:76%}
   #login{width:min(92vw,440px);top:76%;padding:.9em 1em;max-height:45%}
   #login label{font-size:1.42em}
 }

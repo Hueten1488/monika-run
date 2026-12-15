@@ -39,6 +39,9 @@ function read(key) {
 function write(key, value) {
   try { localStorage.setItem('monika.' + key, value); } catch {}
 }
+function forgetNick(id) {
+  if(pref('lastNick')?.toLowerCase()===id) write('lastNick','');
+}
 function enableAudio() {
   if (muted || !window.AudioContext) return;
   if (!audio) audio = new AudioContext();
@@ -676,8 +679,7 @@ function loginError(text){
   $('loginError').hidden=false;
 }
 const oldKey=restoreOldKey().catch(()=>false);
-$('login').onsubmit=async e=>{
-  e.preventDefault();
+async function signIn(savedKey=null) {
   if ($('enter').disabled) return;
   const nick=$('nickname').value.trim().normalize('NFC');
   if (!/^[a-zа-яё0-9][a-zа-яё0-9 _-]{0,15}$/i.test(nick)) {
@@ -686,15 +688,23 @@ $('login').onsubmit=async e=>{
   }
   const id=nick.toLowerCase();
   $('loginError').hidden=true;
+  $('login').hidden=!!savedKey;
+  $('resuming').hidden=!savedKey;
   $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=true;
   $('enter').textContent='Входим…';
   try {
     if(await oldKey===false) await restoreOldKey();
-    const importing=!$('previous').hidden && $('importBest').checked;
+    const importing=!savedKey && !$('previous').hidden && $('importBest').checked;
     // Keep an old tab and the updated page on the same identity after a failed upload.
     const carryKey=importing && !previousOwner && !pref('key.'+id) && pref('playerKey');
-    const key=carryKey || getKey(id);
-    const remote=onlineGame ? (await request({action:'login',key,nick})).player : null;
+    const key=savedKey || carryKey || getKey(id);
+    const action=savedKey?'resume':'login';
+    const remote=onlineGame ? (await request({action,key,nick})).player : null;
+    if(onlineGame && !remote) {
+      forgetNick(id);
+      loginError('Профиль не найден. Введи ник, чтобы войти.');
+      return;
+    }
     if(carryKey) write('key.'+id,key);
     let local;
     try{local=JSON.parse(pref('score.'+id))}catch{}
@@ -712,19 +722,25 @@ $('login').onsubmit=async e=>{
     write('lastNick',player.nick);
     switchProfile(false);
     if (player.pending) syncBest(player);
+    if (onlineGame && board.open) scores();
   } catch(err) {
     loginError(err.message==='409'?'Ник занят в другом браузере. Выбери другой.':
       err.message==='storage'?'Разреши сохранение данных в браузере для входа.':'Не удалось войти. Проверь связь и попробуй ещё раз.');
   } finally {
+    $('resuming').hidden=true;
+    $('login').hidden=!signingIn;
     $('importBest').disabled=$('nickname').disabled=$('cancelLogin').disabled=$('enter').disabled=false;
     $('enter').textContent='Войти';
     window.applyGameUpdate?.();
   }
+}
+$('login').onsubmit=e=>{
+  e.preventDefault();
+  signIn();
 };
 $('profile').onclick=()=>{switchProfile(true);$('nickname').select()};
 $('cancelLogin').onclick=()=>switchProfile(false);
 if(!onlineGame) $('loginNote').textContent='Локальная игра. Рекорды останутся в этом браузере.';
-switchProfile(true);
 
 function syncStatus(p,text){
   if(player!==p || mode!=='end') return;
@@ -809,6 +825,7 @@ async function scores(remove=false){
     if(remove && p===player){
       p.pending=false;
       saveProfile(p);
+      forgetNick(p.id);
       player=null;
       record=0;
       bestTreats=null;
@@ -850,4 +867,16 @@ board.onclose=()=>{
   document.activeElement?.blur();
   window.applyGameUpdate?.();
 };
-if(location.hash==='#scores') openScores();
+switchProfile(true);
+if(pref('lastNick')) $('login').hidden=true;
+// Wait for updates.js to restore any unfinished nickname edit before resuming.
+document.addEventListener('DOMContentLoaded',async()=>{
+  const nick=pref('lastNick');
+  const key=nick && pref('key.'+nick.toLowerCase());
+  $('login').hidden=false;
+  if(!$('login').dataset.draft && key && /^[0-9a-f]{64}$/.test(key)){
+    $('nickname').value=nick;
+    await signIn(key);
+  }
+  if(location.hash==='#scores' && !board.open) openScores();
+});

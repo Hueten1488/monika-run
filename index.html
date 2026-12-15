@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="ru" data-build="246dec74d52a8a7c" data-assets="0460dde31902ff1f">
+<html lang="ru" data-build="be806e9fc63bdb41" data-assets="0460dde31902ff1f">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title>Хвостатая лига</title>
   <link rel="icon" href="assets/treat.svg?v=0460dde31902ff1f">
-  <link rel="stylesheet" href="style.css?v=ccc00bba6be8a3e9">
+  <link rel="stylesheet" href="style.css?v=59f971bbfeeffe95">
   <script defer src="course.js?v=9023a6362066979e"></script>
-  <script defer src="game.js?v=b06c18b469108c79"></script>
-  <script defer src="updates.js?v=50dab3d9cffe30d7"></script>
+  <script defer src="game.js?v=cd07350954f96ce0"></script>
+  <script defer src="updates.js?v=148db9e0d45c48ac"></script>
 </head>
 <body>
 <svg style="position:absolute;width:0;height:0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -48,14 +48,15 @@
   <div id="reward" hidden></div>
   <div id="home">
     <h1><img src="assets/league.webp?v=0460dde31902ff1f" alt="Хвостатая лига"></h1>
-    <form id="login" autocomplete="off">
+    <div id="resuming" class="chip" role="status" hidden>Входим…</div>
+    <form id="login" autocomplete="off" hidden>
       <label for="nickname">Вход в лигу</label>
       <div class="credentials">
         <input id="nickname" placeholder="Твой ник" aria-label="Твой ник" aria-describedby="loginNote loginError" enterkeyhint="go" autocapitalize="off" autocomplete="off" maxlength="16" spellcheck="false" required>
         <button class="action" id="enter">Войти</button>
       </div>
       <label id="previous" hidden><input type="checkbox" id="importBest"><span id="previousText"></span></label>
-      <p id="loginNote">Ник привязан к браузеру. Каждый новый рекорд автоматически появится в общей таблице под твоим ником.</p>
+      <p id="loginNote">Этот браузер запомнит твой ник. Новые рекорды автоматически появятся в общей таблице.</p>
       <p id="loginError" role="status" hidden></p>
       <button type="button" class="link" id="cancelLogin" hidden>Отмена</button>
     </form>
