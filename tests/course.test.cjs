@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const course = require('../course.js');
 
 function generate(seed) {
+  // Spread consecutive seeds over the full range of the first pickup draw.
+  seed=Math.imul(seed,0x9e3779b1)>>>0;
   const rand = () => (seed=(Math.imul(seed,1664525)+1013904223)>>>0) / 4294967296;
   return course.layout(rand);
 }
@@ -42,7 +44,7 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
     let remaining=0,duck=0,boost=0,travel=0,action=0,obstacle=0,bone=0;
     let noteJump=false,expires=0,ticks=0,extra=0;
     for(let frame=0;travel<course.finish;frame++){
-      if(!noteJump && (noteX-travel)/course.pace(travel)<=course.jumpPeriod/2+1/60){
+      if(!noteJump && course.timeAt(noteX)-course.timeAt(travel)<=course.jumpPeriod/2+1/60){
         assert.equal(remaining,0);
         remaining=course.jumpPeriod;
         duck=boost=0;
@@ -51,7 +53,7 @@ test('A 30 fps player can clear every hitbox and collect all 600 bones on 200 co
       const target=items[action];
       if(target){
         const ahead=target.kind==='gate' ? .33 : target.kind==='stack' ? .45 : course.jumpPeriod/2;
-        if((target.x-travel)/course.pace(travel)<=ahead+1/60){
+        if(course.timeAt(target.x)-course.timeAt(travel)<=ahead+1/60){
           if(target.kind==='gate') {
             assert.equal(remaining,0);
             duck=course.slidePeriod;
@@ -110,15 +112,16 @@ test('Note varies between runs without blocking a lesson or changing the 600 bon
   const locations=new Set();
   for(let seed=0;seed<500;seed++){
     const {track,noteX}=generate(seed);
-    locations.add(Math.floor(noteX));
+    locations.add(Math.floor(noteX*10));
     assert.ok(noteX>=35 && noteX<=170);
     assert.equal(track.filter(item=>item.introduction).length,6);
-    assert.ok(track.every(item=>Math.abs(item.x-noteX)>course.pace(noteX)*(item.introduction?1.8:1.1)));
+    assert.ok(track.every(item=>Math.abs(item.t-course.timeAt(noteX))>(item.introduction?1.8:1.1)));
     assert.equal(track.reduce((sum,item)=>sum+item.count,3),600);
     assert.ok(track.every(item=>item.count>=2));
   }
   assert.ok(locations.size>100);
-  assert.ok(Math.min(...locations)<45 && Math.max(...locations)>160);
+  // At the faster pace, the last banknote still needs 30 s before the finish.
+  assert.ok(Math.min(...locations)<450 && Math.max(...locations)>1350);
 });
 
 test('Treats only improve a personal best at the finish',()=>{
@@ -138,14 +141,14 @@ test('Random five-second jet flights have clear landings and never overlap the b
   let before=0;
   for(let seed=1;seed<=500;seed++){
     const {track,noteX,jetX}=generate(seed);
-    locations.add(Math.floor(jetX));
+    locations.add(Math.floor(jetX*10));
     let landing=jetX,expiry=noteX;
     for(let i=0;i<5*120;i++) landing+=course.pace(landing)*4/120;
     for(let i=0;i<30*120;i++) expiry+=course.pace(expiry)/120;
     if(jetX<noteX) before++;
     assert.ok(landing+2*course.pace(landing)<noteX || jetX>expiry+2*course.pace(expiry));
     assert.ok(landing+2*course.pace(landing)<course.finish);
-    assert.ok(track.every(item=>Math.abs(item.x-jetX)>course.pace(jetX)));
+    assert.ok(track.every(item=>Math.abs(item.t-course.timeAt(jetX))>1));
     assert.ok(track.every(item=>Math.abs(item.x-landing)>1.3*course.pace(landing)));
   }
   assert.ok(locations.size>80 && before>0 && before<500);
@@ -157,9 +160,9 @@ test('A random magnet lasts 15 seconds, can double bones and never wastes flight
   let overlaps=0;
   for(let seed=1;seed<=500;seed++){
     const {track,magnetX,noteX,jetX}=generate(seed);
-    locations.add(Math.floor(magnetX));
-    assert.ok(magnetX>=70);
-    assert.ok(track.every(item=>Math.abs(item.x-magnetX)>course.pace(magnetX)));
+    locations.add(Math.floor(magnetX*10));
+    assert.ok(magnetX>=35);
+    assert.ok(track.every(item=>Math.abs(item.t-course.timeAt(magnetX))>1));
     assert.ok(Math.abs(magnetX-noteX)>2.5*course.pace(noteX));
     let end=magnetX,landing=jetX,expiry=noteX;
     for(let i=0;i<15*120;i++) end+=course.pace(end)/120;
@@ -185,7 +188,7 @@ test('Shield and heart can be jumped for separately, away from lessons and fligh
       assert.ok(pickup>=35 && pickup<=210);
       assert.ok(pickup<jetX-2.5*course.pace(jetX) || pickup>landing+2.5*course.pace(landing));
       for(const x of [noteX,magnetX]) assert.ok(Math.abs(pickup-x)>2.5*course.pace(x));
-      assert.ok(track.every(item=>Math.abs(item.x-pickup)>(item.introduction?2.5:1.1)*course.pace(pickup)));
+      assert.ok(track.every(item=>Math.abs(item.t-course.timeAt(pickup))>(item.introduction?2.5:1.1)));
       assert.ok(track.some(item=>item.x>pickup));
     }
   }
@@ -213,7 +216,7 @@ test('A random clock has a clear jump and a full window apart from timed bonuses
   const locations=new Set();
   for(let seed=1;seed<=1000;seed++){
     const {track,clockX,jetX,noteX,magnetX,heartX,shieldX}=generate(seed);
-    locations.add(Math.floor(clockX));
+    locations.add(Math.floor(clockX*10));
     function after(x,seconds) {
       for(let i=0;i<seconds*120;i++) x+=course.pace(x)/120;
       return x;
@@ -223,8 +226,37 @@ test('A random clock has a clear jump and a full window apart from timed bonuses
     for(const [x,seconds] of [[jetX,20],[noteX,30],[magnetX,15]]) {
       assert.ok(end<x || clockX>after(x,seconds));
     }
-    assert.ok(track.every(item=>Math.abs(item.x-clockX)>course.pace(clockX)*(item.introduction?1.8:1.1)));
+    assert.ok(track.every(item=>Math.abs(item.t-course.timeAt(clockX))>(item.introduction?1.8:1.1)));
     assert.ok([heartX,shieldX].every(x=>Math.abs(x-clockX)>2.5*course.pace(clockX)));
   }
   assert.ok(locations.size>100);
+});
+
+test('Five 500 m stages accelerate against the original pace',()=>{
+  for(let x=0;x<=250;x+=.25) {
+    const old=1.04+.56*Math.min(1,x/33)+.94*x/250;
+    const gain=[1.10,1.20,1.30,1.45,1.60][Math.min(4,Math.floor(x/50))];
+    assert.ok(Math.abs(course.pace(x)-old*gain)<1e-10);
+  }
+});
+
+test('Fast combinations and a continuous last 300 m with no new pickups',()=>{
+  for(let seed=1;seed<=500;seed++){
+    const {track,noteX,jetX,clockX,heartX,shieldX,magnetX}=generate(seed);
+    assert.ok([noteX,jetX,clockX,heartX,shieldX,magnetX].every(x=>x>0 && x<220));
+    const final=track.filter(o=>o.x>=220);
+    assert.equal(final.length,8);
+    const outsideFlight=track.filter(o=>o.x<220 && o.combo &&
+      (o.x<jetX || o.t>course.timeAt(jetX)+course.jetSeconds*course.jetSpeed));
+    assert.ok(outsideFlight.length>=6);
+    for(const [x,duration] of [[jetX,20],[clockX,5],[magnetX,15]]) {
+      assert.ok(course.timeAt(x)+duration<course.timeAt(220));
+    }
+    assert.ok(final.every(o=>o.combo && o.kind!=='bee'));
+    assert.ok(final.some((o,i)=>o.kind==='gate' && final[i+1]?.kind==='stack'));
+    for(let i=1;i<final.length;i++){
+      const gap=course.timeAt(final[i].x)-course.timeAt(final[i-1].x);
+      assert.ok(Math.abs(gap-.92)<1e-8);
+    }
+  }
 });

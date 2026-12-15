@@ -4,7 +4,10 @@
 const course = (() => {
   const finish=250, jumpPeriod=.82, slidePeriod=.66, secondTap=.18;
   const slope=.94/finish;
-  const pace=x=>1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish);
+  const sprint=finish-30;
+  const gains=[1.10,1.20,1.30,1.45,1.60];
+  const multiplier=x=>gains[Math.min(4,Math.floor(x/50))];
+  const pace=x=>(1.04+.56*Math.min(1,x/33)+slope*Math.min(x,finish))*multiplier(x);
   const doubleSeconds=30, totalTreats=600, doubleTreats=150;
   const jetSeconds=5, jetSpeed=4;
   const magnetSeconds=15;
@@ -15,8 +18,25 @@ const course = (() => {
     const left=remaining-slowed;
     return {dt:dt-slowed*(1-clockSpeed),left:left<1e-8 ? 0 : left};
   }
-  // After 330 m speed is linear in position. Solve dx/dt = pace(x).
-  const advance=(x,seconds)=>x+pace(x)*Math.expm1(slope*seconds)/slope;
+  // Plan in seconds of running, so a change of speed cannot stretch a jump
+  // across a second obstacle. Each band has linear acceleration in position.
+  const bands=[];
+  for(const x of [0,33,50,100,150,200]){
+    const last=bands[bands.length-1];
+    const t=last ? last.t+Math.log1p(last.k*(x-last.x)/last.v)/last.k : 0;
+    bands.push({x,t,v:pace(x),k:(slope+(x<33 ? .56/33 : 0))*multiplier(x)});
+  }
+  bands.reverse();
+  function timeAt(x){
+    const b=bands.find(b=>x>=b.x);
+    return b.t+Math.log1p(b.k*(x-b.x)/b.v)/b.k;
+  }
+  function positionAt(t) {
+    const b=bands.find(b=>t>=b.t);
+    return b.x+b.v*Math.expm1(b.k*(t-b.t))/b.k;
+  }
+  const sprintTime=timeAt(sprint), finishTime=timeAt(finish);
+  const sprintGap=.92, sprintFirst=sprintTime+.50;
   const parabola=u=>u<=0 || u>=1 ? 0 : 4*u*(1-u);
   function height(remaining,boostAt=0) {
     const elapsed=jumpPeriod-remaining;
@@ -24,21 +44,10 @@ const course = (() => {
     return parabola(elapsed/jumpPeriod)+kick;
   }
   // Give each control its own stretch of road before combining them.
-  const lessons=[[8,'hurdle'],[14,'bee'],[21,'stack'],[33,'gate'],[48,'ball'],[62,'double']];
-  function obstacle(x,previous,rng=Math.random,recent=[]) {
-    const speed=pace(x), level=Math.min(1,x/210);
-    const lesson=lessons.find(([at])=>previous<at && x>=at);
-    const last=recent[recent.length-1]?.kind;
-    const pool=['water',...lessons.filter(([at])=>x>=at).map(([,name])=>name)];
-    if(pool.length>1 && last && (last==='stack' || last==='gate' || recent[recent.length-2]?.kind===last)) {
-      pool.splice(pool.indexOf(last),1);
-    }
-    const kind=lesson?.[1] || pool[Math.floor(rng()*pool.length)];
-    // Reserve room on either side of the first encounter.
-    const intro=!!lesson;
-    const teaching=lessons.some(([at])=>at>x && at-x<2*speed);
-    const gap=x<8 ? 1.64+.29*rng() : intro || teaching ? 1.63 :
-      .91+.52*(1-level)**2+(rng()<.23 ? .28 : 0)+rng()*.16;
+  const lessons=[[8,'hurdle'],[14,'bee'],[21,'stack'],[33,'gate'],[48,'ball'],[62,'double']]
+    .map(([x,kind])=>({t:timeAt(x),kind}));
+  function obstacle(t,kind,rng,introduction=false,combo=false) {
+    const x=positionAt(t), level=Math.min(1,x/210);
     const shapes={
       water:[.32+.25*level+.04*rng(),.115],
       double:[.46+.15*level+.018*rng(),.115],
@@ -49,7 +58,7 @@ const course = (() => {
       bee:[.27+.11*level,.27]
     };
     const [duration,clearance]=shapes[kind];
-    return {kind,x,span:duration*speed,clearance,next:x+gap*speed,introduction:intro};
+    return {kind,x,t,span:duration*pace(x),clearance,introduction,combo};
   }
   function distribute(items,count) {
     const each=count/items.length;
@@ -57,73 +66,81 @@ const course = (() => {
       item.count=Math.round((i+1)*each)-Math.round(i*each);
     });
   }
+  // Schedule the longer bonuses first. A jet covers 20 normal seconds,
+  // while a clock covers five. Both must end before the final combinations.
+  const slots=[], slotsPerSecond=25;
+  for(let i=Math.ceil(17.75*slotsPerSecond);i/slotsPerSecond<sprintTime-1.6;i++) {
+    const t=i/slotsPerSecond;
+    if(lessons.every(l=>Math.abs(l.t-t)>2.35)) slots.push(t);
+  }
+  const flight=jetSeconds*jetSpeed, slow=clockSeconds*clockSpeed;
+  const firstItemAfterGate=timeAt(35), lastLifeItem=timeAt(210), firstJet=timeAt(70);
+  const jets=slots.filter(t=>t>=firstJet && t+flight<sprintTime-1.6);
+  const flightsFor=note=>jets.filter(t=>t>note+doubleSeconds+2.2 || t+flight+2.9<note);
+  const notes=slots.filter(t=>t>=firstItemAfterGate && t+doubleSeconds<sprintTime-.6 && flightsFor(t).length);
+  // A late banknote may remain active in the sprint. Expire it between
+  // bone arcs so the same 150 bones always count twice, even at 30 fps.
+  for(let t=sprintFirst+sprintGap/2;t<finishTime-.6;t+=sprintGap) {
+    if(flightsFor(t-doubleSeconds).length) notes.push(t-doubleSeconds);
+  }
   function layout(rng=Math.random) {
-    const obstacles=[];
-    let previous=0;
-    for(let x=2.35; x<finish-1.6;) {
-      const item=obstacle(x,previous,rng,obstacles);
-      obstacles.push(item);
-      previous=x;
-      x=item.next;
+    const pick=list=>list[Math.floor(rng()*list.length)];
+    const note=pick(notes), expiry=note+doubleSeconds;
+    const jet=pick(flightsFor(note)), landing=jet+flight;
+    const outsideFlight=t=>t<jet-3.1 || t>landing+3.1;
+    const clocks=slots.filter(t=>t+slow<sprintTime-.5 &&
+      (t+slow<jet-.4 || t>landing+2.9) && (t+slow<note-.4 || t>expiry+.4));
+    const apart=(a,b)=>Math.abs(a-b)>3.1;
+    const separate=(c,m)=>c+slow<m-.4 || c>m+magnetSeconds+.4;
+    const magnet=pick(slots.filter(t=>t>=firstItemAfterGate && t+magnetSeconds<sprintTime-.5 &&
+      apart(t,note) && (t+magnetSeconds<jet-2 || t>landing+2.9) &&
+      clocks.some(c=>separate(c,t))));
+    const clock=pick(clocks.filter(c=>separate(c,magnet)));
+    const spots=slots.filter(t=>t>=firstItemAfterGate && t<=lastLifeItem && outsideFlight(t) &&
+      lessons.every(l=>apart(l.t,t)) && [note,magnet,clock].every(other=>apart(other,t)));
+    const shield=pick(spots), heart=pick(spots.filter(t=>apart(t,shield)));
+    const pickups=[note,jet,magnet,clock,shield,heart];
+    const clear=t=>pickups.every(p=>Math.abs(t-p)>1.15) && Math.abs(t-landing)>1.45 &&
+      Math.abs(t-expiry)>.56 && Math.abs(t-magnet-magnetSeconds)>.56;
+    const track=[];
+    const add=(t,kind,combo=false)=>track.push(obstacle(t,kind,rng,false,combo));
+    const jumpKind=()=>pick(['hurdle','water','ball','double']);
+    const pool=['water'];
+    let t=timeAt(2.35);
+    for(const lesson of lessons) {
+      while(t<lesson.t-1.45) {
+        if(clear(t)) add(t,pick(pool));
+        t+=1.36+rng()*.26;
+      }
+      track.push(obstacle(lesson.t,lesson.kind,rng,true));
+      pool.push(lesson.kind);
+      t=lesson.t+1.55;
     }
-    // Replace one ordinary obstacle, leaving the lessons and their hints intact.
-    // Even at 1,700 m there is time for the full bonus before the finish.
-    const intros=obstacles.filter(item=>item.introduction);
-    const choices=obstacles.filter(({x})=>x>=35 && x<=170 &&
-      intros.every(item=>Math.abs(item.x-x)>1.8*pace(x)));
-    const noteX=choices[Math.floor(rng()*choices.length)].x;
-    const expiryX=advance(noteX,doubleSeconds);
-    // Fly only after the lessons, with time to react to the next pickup.
-    // Keep the entire flight outside the 150 doubled bones on every course.
-    const flights=obstacles.filter(({x})=>{
-      if(x<70) return false;
-      const end=advance(x,jetSeconds*jetSpeed);
-      const clear=end+2.6*pace(end);
-      return clear<finish && (clear<noteX || x>expiryX+2.6*pace(expiryX));
-    });
-    const jetX=flights[Math.floor(rng()*flights.length)].x;
-    const landing=advance(jetX,jetSeconds*jetSpeed);
-    // The magnet can combine with doubled bones, but flight already collects them.
-    const magnets=obstacles.filter(({x})=>{
-      if(x<70 || Math.abs(x-noteX)<3*pace(noteX)) return false;
-      const end=advance(x,magnetSeconds);
-      return end<finish-pace(finish) &&
-        (end<jetX-2*pace(jetX) || x>landing+2.6*pace(landing));
-    });
-    const magnetX=magnets[Math.floor(rng()*magnets.length)].x;
-    const magnetEnd=advance(magnetX,magnetSeconds);
-    // Sample every 5 m so even short gaps between timed bonuses are usable.
-    // Ten seconds at half speed cover five seconds of the regular course.
-    const clocks=[];
-    for(let x=35;x<finish;x+=.5) {
-      const end=advance(x,clockSeconds*clockSpeed);
-      if(end>finish-.5*pace(finish)) break;
-      if(intros.some(item=>Math.abs(x-item.x)<2.2*pace(x))) continue;
-      if(end>=jetX-.25*pace(jetX) && x<=landing+2.6*pace(landing)) continue;
-      if(end>=noteX-.25*pace(noteX) && x<=expiryX+.25*pace(expiryX)) continue;
-      if(end>=magnetX-.25*pace(magnetX) && x<=magnetEnd+.25*pace(magnetEnd)) continue;
-      clocks.push(x);
+    // Reserve all three positions together. Never split a combination
+    // with an item, a landing or the transition into the final 300 m.
+    const trio=()=>pick([[jumpKind(),'gate','stack'],['stack','gate',jumpKind()],
+      ['gate','stack',jumpKind()],[jumpKind(),'gate',jumpKind()]]);
+    const limit=sprintFirst-1;
+    while(t<limit) {
+      if(!clear(t)) {t+=.2;continue}
+      const gap=t<timeAt(100) ? 1.03 : t<timeAt(150) ? .98 : .93;
+      if(t+2*gap<limit && clear(t+gap) && clear(t+2*gap)) {
+        const kinds=trio();
+        kinds.forEach((kind,i)=>add(t+i*gap,kind,true));
+        t+=2*gap;
+      } else {
+        const last=track[track.length-1].kind;
+        add(t,pick(pool.filter(kind=>kind!==last)));
+      }
+      t+=gap+.07+rng()*.16;
     }
-    const clockX=clocks[Math.floor(rng()*clocks.length)];
-    // Both defensive pickups need a clear jump outside the flight and other prompts.
-    const spots=obstacles.filter(({x})=>x>=35 && x<=210 &&
-      intros.every(item=>Math.abs(x-item.x)>3*pace(x)) &&
-      Math.abs(x-clockX)>3*pace(clockX) &&
-      Math.abs(x-noteX)>3*pace(noteX) && Math.abs(x-magnetX)>3*pace(magnetX) &&
-      (x<jetX-3*pace(jetX) || x>landing+3*pace(landing)));
-    const shieldX=spots[Math.floor(rng()*spots.length)].x;
-    const hearts=spots.filter(({x})=>Math.abs(x-shieldX)>3*pace(shieldX));
-    const heartX=hearts[Math.floor(rng()*hearts.length)].x;
-    const track=obstacles.filter(({x})=>Math.abs(x-noteX)>1.1*pace(noteX) &&
-      Math.abs(x-clockX)>1.1*pace(clockX) &&
-      Math.abs(x-shieldX)>1.1*pace(shieldX) && Math.abs(x-heartX)>1.1*pace(heartX) &&
-      Math.abs(x-expiryX)>.54*pace(expiryX) &&
-      Math.abs(x-magnetX)>1.1*pace(magnetX) && Math.abs(x-magnetEnd)>.54*pace(magnetEnd) &&
-      Math.abs(x-jetX)>1.1*pace(jetX) && Math.abs(x-landing)>1.4*pace(landing));
-    const inside=item=>item.x>noteX && item.x<expiryX;
+    const final=[jumpKind(),'gate','stack',...trio(),jumpKind(),'gate'];
+    final.forEach((kind,i)=>add(sprintFirst+i*sprintGap,kind,true));
+    const inside=item=>item.t>note && item.t<expiry;
     distribute(track.filter(inside),doubleTreats);
     distribute(track.filter(item=>!inside(item)),totalTreats-3-doubleTreats);
-    return {track,noteX,jetX,magnetX,shieldX,heartX,clockX};
+    return {track,noteX:positionAt(note),jetX:positionAt(jet),magnetX:positionAt(magnet),
+      shieldX:positionAt(shield),heartX:positionAt(heart),clockX:positionAt(clock)};
   }
   function better(meters,treats,bestMeters,bestTreats) {
     return meters>bestMeters || (meters===finish*10 && meters===bestMeters &&
@@ -138,14 +155,14 @@ const course = (() => {
   function trail(item,i) {
     const high=item.kind==='stack';
     const elapsed=jumpPeriod*(.095+.81*i/(item.count-1));
-    const dx=(elapsed-(high ? .45 : jumpPeriod/2))*pace(item.x);
+    const x=positionAt(item.t+elapsed-(high ? .45 : jumpPeriod/2));
     const y=item.kind==='gate' || item.kind==='bee' ? 0 : height(jumpPeriod-elapsed,high?secondTap:0);
-    return {x:item.x+dx,y};
+    return {x,y};
   }
   function canCollect(seconds,liftDifference) {
     return Math.abs(seconds-.018)<.058 && Math.abs(liftDifference)<.245;
   }
-  return {finish,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
+  return {finish,sprint,multiplier,timeAt,doubleSeconds,doubleTreats,jetSeconds,jetSpeed,magnetSeconds,clockSeconds,clockSpeed,clockStep,
     jumpPeriod,slidePeriod,secondTap,pace,height,obstacle,hit,totalTreats,layout,trail,better,canCollect};
 })();
 if(typeof module!=='undefined') module.exports=course;

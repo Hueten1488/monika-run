@@ -241,6 +241,7 @@ function updateDistance() {
   $('meters').textContent=meters+' м';
   $('progress').style.width=(meters/(course.finish*10)*100)+'%';
   $('track').setAttribute('aria-valuenow',meters);
+  $('track').classList.toggle('sprint',run.travel>=course.sprint);
 }
 function hud() {
   $('treats').textContent = run.treats;
@@ -260,7 +261,7 @@ function start() {
   enableAudio();
   particles = [];
   run = {life:fullLife,treats:0,meters:0,time:0,travel:0,jump:0,boostAt:0,duck:0,buffer:0,hurt:0,
-    hint:0,speed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
+    hint:0,speed:course.pace(0),viewSpeed:course.pace(0),objects:[],...course.layout(),cursor:0,step:0,newBest:false,
     hits:0,scroll:0,doubleUntil:0,warned:false,jetUntil:0,nextChime:0,jetWarned:false,
     magnetUntil:0,magnetWarned:false,shield:'available',shieldWarned:false,
     heartTaken:false,heartWarned:false,slowLeft:0,clockTaken:false,clockWarned:false,
@@ -442,6 +443,8 @@ function tick(dt) {
   if (run.buffer>0 && !run.jump) jump();
   const previous=run.travel;
   run.speed=course.pace(previous);
+  // Ease the camera across speed changes without altering the input windows.
+  run.viewSpeed+=(run.speed-run.viewSpeed)*(1-Math.exp(-dt*6));
   run.travel=Math.min(course.finish,run.travel+run.speed*(dt+flightTime*(course.jetSpeed-1)));
   run.scroll+=(run.travel-previous)*viewScale()/width;
   checkNote(previous);
@@ -459,8 +462,12 @@ function tick(dt) {
       celebrate();
       return;
     }
-    if (Math.floor(run.meters)%500===0 && run.hint<=0 && !flying()) {
-      message(run.meters>=2000?'Финишная прямая!':Math.floor(run.meters)+' м! Браво, '+dogs[dog]+'!');
+    if (previous<course.sprint && run.travel>=course.sprint) {
+      message('Последние 300 м без новых бонусов!',1.5);
+      melody([784,988,1175,1568]);
+    } else if (course.multiplier(previous)!==course.multiplier(run.travel) && run.hint<=0 && !flying()) {
+      const gain=Math.round((course.multiplier(run.travel)-1)*100);
+      message(Math.floor(run.meters)+' м · Скорость +'+gain+'%');
       melody([784,988,1175]);
     }
   }
@@ -707,7 +714,7 @@ function runner() {
 }
 // Widen the view gradually so a fast obstacle is still visible before take-off.
 function viewScale(){
-  return Math.min(stride,width*(.61/run.speed+.135));
+  return Math.min(stride,width*(.61/run.viewSpeed+.135));
 }
 function pickup(x,image) {
   const bill=image===pictures.note;
@@ -742,7 +749,7 @@ function obstacleSprite(item,x,scale) {
     sprite(pictures.gate,x,road-h*.45,h*1.08,h);
   } else if(item.kind==='ball'){
     const w=jumpHeight*item.clearance;
-    const shift=(x-playerX)*.27;
+    const shift=(x-playerX)*Math.min(.27,.58/run.viewSpeed);
     const bounce=reduceMotion ? 0 : Math.abs(Math.sin(shift/w*5))*w*.115;
     shadow(x+shift,road,w*1.2);
     sprite(pictures.ball,x+shift,road-w*.47-bounce,w,w,reduceMotion ? 0 : 2*shift/w);

@@ -167,7 +167,9 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
   white-space:nowrap;
 }
 #race img{width:1.55em}
-#track{height:.8em;border:2px solid var(--ink);border-radius:1em;background:#fff3d4;box-shadow:0 1px 2px #813f2e66;flex:1;max-width:400px}
+#track{position:relative;height:.8em;border:2px solid var(--ink);border-radius:1em;background:#fff3d4;box-shadow:0 1px 2px #813f2e66;flex:1;max-width:400px}
+#track::after{content:"";position:absolute;left:88%;inset-block:0;width:2px;background:var(--ink)}
+#track.sprint #progress{background:linear-gradient(#ffda42,#ff6121)}
 #progress{border-radius:inherit;height:100%;background:linear-gradient(#ff89a1,#f12a55);width:0}
 #bonuses{margin-left:auto;display:flex;gap:.35em;font-variant-numeric:tabular-nums}
 #bonuses>div{
@@ -258,7 +260,7 @@ section .action{margin:1em auto .4em;font-size:1.4em;min-width:78%}
 #park{touch-action:none;-webkit-touch-callout:none}
 #how p{margin:.65em 0;line-height:1.22}
 #how img{flex:none;width:2.55em;height:2.55em;object-fit:contain}
-#how p:first-child{display:block;color:#9c4521}
+#how p:first-child,#how .tip{display:block;text-align:center;color:#9c4521}
 #how p:last-child img{height:auto;transform:rotate(-9deg)}
 @media(min-aspect-ratio:11/10){
   #message{top:auto;bottom:3%;max-width:92%;font-size:clamp(14px,2.4vmin,22px)}
