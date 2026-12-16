@@ -16,11 +16,15 @@ let player=null, record=0, bestTreats=null;
 let signingIn=false;
 const onlineGame=location.origin==='https://hueten1488.github.io';
 let ready = false;
-const dogs = {monika:'Моника',olympus:'Олимпус'};
+const dogs = {monika:'Моника',olympus:'Олимпус',thomas:'Томас',dusya:'Дуся'};
+const sheets = {monika:'run',olympus:'pugRun',thomas:'thomasRun',dusya:'dusyaRun'};
 function pref(key) {
   try {return localStorage.getItem('monika.'+key)} catch {return null}
 }
-function dogPref(key){return pref(key)==='olympus'?'olympus':'monika'}
+function dogPref(key){
+  const saved=pref(key);
+  return Object.prototype.hasOwnProperty.call(dogs,saved) ? saved : 'monika';
+}
 let dog=dogPref('dog'), bestDog=dog;
 function chooseDog(id){
   dog=id;
@@ -639,24 +643,26 @@ function title() {
   if (!player || signingIn) {
     const compact=width/height<=1.18;
     const narrow=!compact && height<=520;
-    const w=compact ? Math.min(width*.48,height*.32) : Math.min(width*(narrow ? .22 : .30),height*.48);
-    const x=width*(compact ? .748 : narrow ? .885 : .84);
-    const y=height*(compact ? .459 : .591);
+    const stacked=width<height*.64;
+    const w=stacked ? Math.min(width*.448,height*.21) : compact ? Math.min(width*.25,height*.25) : Math.min(width*(narrow ? .19 : .24),height*.36);
     const lift=reduceMotion?0:Math.sin(animationTime*2.7)*w*.015;
-    if (!compact) {
-      shadow(width-x,height*.755,w*.88);
-      shadow(x,height*.755,w*.88);
+    const group=['monika','thomas','dusya','olympus'];
+    for(let i=0;i<group.length;i++){
+      const right=i>=2, inner=i===1||i===2;
+      const edge=stacked ? width/2-(inner ? .48 : .58)*w : compact ? width/2-(inner ? .5 : 1.47)*w :
+        width*(narrow ? .113 : .154)+(inner ? .085 : -.085)*w;
+      const x=right ? width-edge : edge;
+      const y=height*(stacked ? .44 : compact ? .445 : .59)+(inner ? 1 : -1)*w*(compact && !stacked ? .08 : .33);
+      ctx.save();
+      ctx.translate(x,y+(i%2 ? lift : -lift));
+      if(right) ctx.scale(-1,1);
+      sprite(pictures[group[i]],0,0,w);
+      ctx.restore();
     }
-    sprite(pictures.monika,width-x,y+lift,w);
-    ctx.save();
-    ctx.translate(x,y-lift);
-    ctx.scale(-1,1);
-    sprite(pictures.olympus,0,0,w);
-    ctx.restore();
     return;
   }
   const portrait=width<=height*1.1;
-  const unit = Math.min(width*.61,height*(portrait ? .436 : .515));
+  const unit = Math.min(width*.58,height*(portrait ? .397 : .515));
   const x = width*.5-unit*.33;
   const y = height*(portrait ? .534 : .564);
   const wave = reduceMotion ? 0 : Math.sin(animationTime*2.7);
@@ -782,7 +788,7 @@ function runner() {
     // Extend, pull the back legs in, tuck all four paws, then reach forward.
     frame=u<.09 ? 0 : u<.22 ? 4 : u<.78 ? 3 : u<.90 ? 2 : 1;
   }
-  const sheet = dog==='monika' ? pictures.run : pictures.pugRun;
+  const sheet = pictures[sheets[dog]];
   const fw = sheet.width/3, fh = sheet.height/2;
   const base = road - lift - [20,1,0,4,0,9][run.flipStart?0:frame]*size/fw;
   shadow(playerX,road+size*.019,size*(1.07-.38*t));
@@ -1000,7 +1006,8 @@ window.addEventListener('resize',resize);
 updateSound();
 resize();
 setMode('home');
-Promise.all(['park.webp','monika.webp','run.webp','olympus.webp','pugRun.webp','puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg','shield.svg','heart.svg','clock.svg'].map(async filename=>{
+const dogImages=[...Object.keys(dogs),...Object.values(sheets)].map(id=>id+'.webp');
+Promise.all(['park.webp',...dogImages,'puddle.svg','treat.svg','hurdle.svg','bee.svg','flag.svg','stack.svg','gate.svg','ball.svg','note.svg','jetpack.svg','magnet.svg','shield.svg','heart.svg','clock.svg'].map(async filename=>{
   const img = new Image();
   img.src = window.embeddedAssets?.[filename] || 'assets/'+filename+'?v='+document.documentElement.dataset.assets;
   await img.decode();
